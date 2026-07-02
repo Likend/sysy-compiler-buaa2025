@@ -130,9 +130,7 @@ class MachineInstr : public MachineInstrNode {
 
     unsigned getOperandNo(const_mop_iterator op) const;
 
-    bool operandNoIsDef(unsigned no) const {
-        return no >= 0 && no < desc.explicitDefsNum;
-    }
+    bool operandNoIsDef(unsigned no) const { return no < desc.explicitDefsNum; }
     bool operandNoIsUse(unsigned no) const {
         return no >= desc.explicitDefsNum &&
                no < desc.explicitDefsNum + desc.explicitUsesNum;

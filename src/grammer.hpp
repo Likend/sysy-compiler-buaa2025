@@ -30,6 +30,7 @@ struct ASTNode {
         FUNC_TYPE,
         FUNC_PARAMS,
         FUNC_PARAM,
+        BTYPE,
         BLOCK,
         STMT,
         FOR_STMT,
@@ -48,6 +49,7 @@ struct ASTNode {
         LAND_EXP,
         LOR_EXP,
         CONST_EXP,
+        CASE_STMT
     } type;
 
     ASTNode() = default;

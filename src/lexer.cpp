@@ -104,6 +104,63 @@ struct NumberMatcher {
     }
 };
 
+struct CharMatcher {
+    bool enter_condition(char c) { return c == '\''; }
+
+    Token::Type feed(char c) {
+        state = next_state(c, state);
+        switch (state) {
+            case State::END:
+                return Token::Type::CHARCON;
+            case State::ERROR:
+                return Token::Type::ERROR;
+            default:
+                return Token::Type::NONE;
+        }
+    }
+
+   private:
+    enum class State : uint32_t {
+        START = 0,
+        SLASH,
+        CHAR_GETTED,
+        TO_END,
+        END,
+        ERROR
+    } state = State::START;
+
+    static State next_state(char c, State state) {
+        switch (state) {
+            case State::START:
+                switch (c) {
+                    case EOF:
+                        return State::ERROR;
+                    case '\\':
+                        return State::SLASH;
+                    default:
+                        return State::CHAR_GETTED;
+                }
+            case State::SLASH:
+                if (c == EOF)
+                    return State::ERROR;
+                else
+                    return State::CHAR_GETTED;
+            case State::CHAR_GETTED:
+                if (c == '\'')
+                    return State::TO_END;
+                else
+                    return State::ERROR;
+            case State::TO_END:
+                return State::END;
+            case State::END:
+            case State::ERROR:
+                UNREACHABLE();
+                // return State::ERROR;
+        }
+        UNREACHABLE();
+    }
+};
+
 struct IdentMatcher {
     bool enter_condition(char c) {
         if (std::isalpha(c) || c == '_') {
@@ -252,6 +309,7 @@ struct DelimiterMatcher {
             case '+': case '-': case '*': case '%':
             case ',': case ';': case '(': case ')':
             case '[': case ']': case '{': case '}':
+            case ':':
                 return TO_END;
             case '&':
                 return WAIT_AND;
@@ -303,8 +361,8 @@ struct GeneralMatcher {
 };
 
 using TokenMatcher =
-    GeneralMatcher<WhiteSpaceMatcher, SlashMatcher, NumberMatcher, IdentMatcher,
-                   StringMatcher, DelimiterMatcher>;
+    GeneralMatcher<WhiteSpaceMatcher, SlashMatcher, NumberMatcher, CharMatcher,
+                   IdentMatcher, StringMatcher, DelimiterMatcher>;
 
 Token Lexer::TokenIterator::get_next_token() {
     It end = src.cend();

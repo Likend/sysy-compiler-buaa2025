@@ -672,78 +672,78 @@ void Visitor::invoke_stmt(const ASTNode& node, ScopeInfo scope_info) {
         builder->SetInsertPoint(merge_bb);
     };
 
-    // 'for' '(' [ForStmt] ';' [Cond] ';' [ForStmt] ')' Stmt
-    auto inner_invoke_for_stmt = [&]() {
-        auto it      = node.children.begin();
-        auto for_tok = std::get<Token>(*it);
-        ASSERT_TOKEN_TYPE(FORTK, for_tok);
-        ++it;
+    // // 'for' '(' [ForStmt] ';' [Cond] ';' [ForStmt] ')' Stmt
+    // auto inner_invoke_for_stmt = [&]() {
+    //     auto it      = node.children.begin();
+    //     auto for_tok = std::get<Token>(*it);
+    //     ASSERT_TOKEN_TYPE(FORTK, for_tok);
+    //     ++it;
 
-        auto lparent_tok = std::get<Token>(*it);
-        ASSERT_TOKEN_TYPE(LPARENT, lparent_tok);
-        ++it;
+    //     auto lparent_tok = std::get<Token>(*it);
+    //     ASSERT_TOKEN_TYPE(LPARENT, lparent_tok);
+    //     ++it;
 
-        const ASTNode* cond_node = nullptr;
-        const ASTNode* for_stmt1 = nullptr;
-        const ASTNode* for_stmt2 = nullptr;
+    //     const ASTNode* cond_node = nullptr;
+    //     const ASTNode* for_stmt1 = nullptr;
+    //     const ASTNode* for_stmt2 = nullptr;
 
-        if (const auto* stmt = std::get_if<NodePtr>(&*it)) {
-            ++it;
-            for_stmt1 = stmt->get();
-        }
+    //     if (const auto* stmt = std::get_if<NodePtr>(&*it)) {
+    //         ++it;
+    //         for_stmt1 = stmt->get();
+    //     }
 
-        auto semicn_tok1 = std::get<Token>(*it);
-        ASSERT_TOKEN_TYPE(SEMICN, semicn_tok1);
-        ++it;
+    //     auto semicn_tok1 = std::get<Token>(*it);
+    //     ASSERT_TOKEN_TYPE(SEMICN, semicn_tok1);
+    //     ++it;
 
-        if (const auto* cond = std::get_if<NodePtr>(&*it)) {
-            ++it;
-            cond_node = cond->get();
-        }
+    //     if (const auto* cond = std::get_if<NodePtr>(&*it)) {
+    //         ++it;
+    //         cond_node = cond->get();
+    //     }
 
-        auto semicn_tok2 = std::get<Token>(*it);
-        ASSERT_TOKEN_TYPE(SEMICN, semicn_tok2);
-        ++it;
+    //     auto semicn_tok2 = std::get<Token>(*it);
+    //     ASSERT_TOKEN_TYPE(SEMICN, semicn_tok2);
+    //     ++it;
 
-        if (const auto* stmt = std::get_if<NodePtr>(&*it)) {
-            for_stmt2 = stmt->get();
-        }
+    //     if (const auto* stmt = std::get_if<NodePtr>(&*it)) {
+    //         for_stmt2 = stmt->get();
+    //     }
 
-        const ASTNode* stmt = node.children.get(ASTNode::Type::STMT);
-        ASSERT(stmt);
+    //     const ASTNode* stmt = node.children.get(ASTNode::Type::STMT);
+    //     ASSERT(stmt);
 
-        ir::Function*   this_function = builder->GetInsertBlock()->parent();
-        ir::BasicBlock* loop_bb =
-            ir::BasicBlock::Create(*context, "loop", this_function);
-        ir::BasicBlock* cond_bb =
-            ir::BasicBlock::Create(*context, "loop.cond", this_function);
-        ir::BasicBlock* update_bb =
-            ir::BasicBlock::Create(*context, "loop.update", this_function);
-        ir::BasicBlock* after_bb =
-            ir::BasicBlock::Create(*context, "loop.after", this_function);
+    //     ir::Function*   this_function = builder->GetInsertBlock()->parent();
+    //     ir::BasicBlock* loop_bb =
+    //         ir::BasicBlock::Create(*context, "loop", this_function);
+    //     ir::BasicBlock* cond_bb =
+    //         ir::BasicBlock::Create(*context, "loop.cond", this_function);
+    //     ir::BasicBlock* update_bb =
+    //         ir::BasicBlock::Create(*context, "loop.update", this_function);
+    //     ir::BasicBlock* after_bb =
+    //         ir::BasicBlock::Create(*context, "loop.after", this_function);
 
-        if (for_stmt1) invoke_for_stmt(*for_stmt1);
-        builder->CreateBr(cond_bb);
+    //     if (for_stmt1) invoke_for_stmt(*for_stmt1);
+    //     builder->CreateBr(cond_bb);
 
-        builder->SetInsertPoint(cond_bb);
-        if (cond_node) {
-            auto cond = invoke_cond(*cond_node);
-            cond->gen_code(loop_bb, after_bb, *builder);
-        } else {
-            builder->CreateBr(loop_bb);
-        }
+    //     builder->SetInsertPoint(cond_bb);
+    //     if (cond_node) {
+    //         auto cond = invoke_cond(*cond_node);
+    //         cond->gen_code(loop_bb, after_bb, *builder);
+    //     } else {
+    //         builder->CreateBr(loop_bb);
+    //     }
 
-        builder->SetInsertPoint(update_bb);
-        if (for_stmt2) invoke_for_stmt(*for_stmt2);
-        builder->CreateBr(cond_bb);
+    //     builder->SetInsertPoint(update_bb);
+    //     if (for_stmt2) invoke_for_stmt(*for_stmt2);
+    //     builder->CreateBr(cond_bb);
 
-        builder->SetInsertPoint(loop_bb);
-        scope_info.for_info = ScopeInfo::ForInfo{update_bb, after_bb};
-        invoke_stmt(*stmt, scope_info);
-        builder->CreateBr(update_bb);
+    //     builder->SetInsertPoint(loop_bb);
+    //     scope_info.for_info = ScopeInfo::ForInfo{update_bb, after_bb};
+    //     invoke_stmt(*stmt, scope_info);
+    //     builder->CreateBr(update_bb);
 
-        builder->SetInsertPoint(after_bb);
-    };
+    //     builder->SetInsertPoint(after_bb);
+    // };
 
     // Error type: m 在非循环块中使 用break和continue语句
     //               报错行号为 ‘break’ 与 ’continue’ 所在行号。
@@ -863,8 +863,14 @@ void Visitor::invoke_stmt(const ASTNode& node, ScopeInfo scope_info) {
             case Token::Type::IFTK:
                 inner_invoke_if_stmt();
                 break;
-            case Token::Type::FORTK:
-                inner_invoke_for_stmt();
+            // case Token::Type::FORTK:
+            //     inner_invoke_for_stmt();
+            //     break;
+            case Token::Type::WHILETK:
+                // todo
+                break;
+            case Token::Type::SWITCHTK:
+                // todo
                 break;
             case Token::Type::BREAKTK:
                 inner_invoke_break(token);

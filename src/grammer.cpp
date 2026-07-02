@@ -79,6 +79,10 @@
             return "LOrExp";
         case ASTNode::Type::CONST_EXP:
             return "ConstExp";
+        case ASTNode::Type::BTYPE:
+            return "BType";
+        case ASTNode::Type::CASE_STMT:
+            return "CaseStmt";
     }
     UNREACHABLE();
 }
@@ -296,92 +300,97 @@ struct Define {
 #define CONCAT(...) Concat<__VA_ARGS__>
 #define OPTIONAL(parser) Optional<parser>
 #define SEVERAL(parser) Several<parser>
-#define TOKEN(type) ParseToken<Token::Type::type>
-#define TOKEN_R(type, err) \
+#define t(type) ParseToken<Token::Type::type>
+#define tr(type, err) \
     ParseTokenRequired<Token::Type::type, ErrorInfo::Type::err>
-#define NODE(type) ParseNode<ASTNode::Type::type>
+#define n(type) ParseNode<ASTNode::Type::type>
 
-DEFINE(COMP_UNIT, SEVERAL(OR(NODE(FUNC_DEF), NODE(MAIN_FUNC_DEF), NODE(DECL))));
-ASSIGN(DECL, OR(NODE(CONST_DECL), NODE(VAR_DECL)));
-DEFINE(CONST_DECL, CONCAT(TOKEN(CONSTTK), TOKEN(INTTK), NODE(CONST_DEF),
-                          SEVERAL(CONCAT(TOKEN(COMMA), NODE(CONST_DEF))),
-                          TOKEN_R(SEMICN, MISSING_SEMICOLON)));
-DEFINE(CONST_DEF, CONCAT(TOKEN(IDENFR),
-                         OPTIONAL(CONCAT(TOKEN(LBRACK), NODE(CONST_EXP),
-                                         TOKEN_R(RBRACK, MISSING_RBRACKET))),
-                         TOKEN(ASSIGN), NODE(CONST_INIT_VAL)));
-DEFINE(
-    CONST_INIT_VAL,
-    OR(NODE(CONST_EXP),
-       CONCAT(TOKEN(LBRACE),
-              OPTIONAL(CONCAT(NODE(CONST_EXP),
-                              SEVERAL(CONCAT(TOKEN(COMMA), NODE(CONST_EXP))))),
-              TOKEN(RBRACE))));
-DEFINE(VAR_DECL, CONCAT(OPTIONAL(TOKEN(STATICTK)), TOKEN(INTTK), NODE(VAR_DEF),
-                        SEVERAL(CONCAT(TOKEN(COMMA), NODE(VAR_DEF))),
-                        TOKEN_R(SEMICN, MISSING_SEMICOLON)));
-DEFINE(VAR_DEF, CONCAT(TOKEN(IDENFR),
-                       OPTIONAL(CONCAT(TOKEN(LBRACK), NODE(CONST_EXP),
-                                       TOKEN_R(RBRACK, MISSING_RBRACKET))),
-                       OPTIONAL(CONCAT(TOKEN(ASSIGN), NODE(INIT_VAL)))));
+DEFINE(COMP_UNIT, SEVERAL(OR(n(FUNC_DEF), n(MAIN_FUNC_DEF), n(DECL))));
+ASSIGN(DECL, OR(n(CONST_DECL), n(VAR_DECL)));
+DEFINE(CONST_DECL, CONCAT(t(CONSTTK), n(BTYPE), n(CONST_DEF),
+                          SEVERAL(CONCAT(t(COMMA), n(CONST_DEF))),
+                          tr(SEMICN, MISSING_SEMICOLON)));
+DEFINE(BTYPE, OR(t(INTTK), t(CHARTK)));
+DEFINE(CONST_DEF, CONCAT(t(IDENFR),
+                         OPTIONAL(CONCAT(t(LBRACK), n(CONST_EXP),
+                                         tr(RBRACK, MISSING_RBRACKET))),
+                         t(ASSIGN), n(CONST_INIT_VAL)));
+DEFINE(CONST_INIT_VAL,
+       OR(n(CONST_EXP),  // 常表达式初值
+          CONCAT(t(LBRACE),
+                 OPTIONAL(CONCAT(n(CONST_EXP),
+                                 SEVERAL(CONCAT(t(COMMA), n(CONST_EXP))))),
+                 t(RBRACE)),  // 一维数组初值
+          t(STRCON)));        // 字符串初值
+DEFINE(VAR_DECL, CONCAT(OPTIONAL(t(STATICTK)), n(BTYPE), n(VAR_DEF),
+                        SEVERAL(CONCAT(t(COMMA), n(VAR_DEF))),
+                        tr(SEMICN, MISSING_SEMICOLON)));
+DEFINE(VAR_DEF, CONCAT(t(IDENFR),
+                       OPTIONAL(CONCAT(t(LBRACK), n(CONST_EXP),
+                                       tr(RBRACK, MISSING_RBRACKET))),
+                       OPTIONAL(CONCAT(t(ASSIGN), n(INIT_VAL)))));
 DEFINE(INIT_VAL,
-       OR(NODE(EXP),
-          CONCAT(TOKEN(LBRACE),
-                 OPTIONAL(CONCAT(NODE(EXP),
-                                 SEVERAL(CONCAT(TOKEN(COMMA), NODE(EXP))))),
-                 TOKEN(RBRACE))));
-DEFINE(FUNC_DEF, CONCAT(NODE(FUNC_TYPE), TOKEN(IDENFR), TOKEN(LPARENT),
-                        OPTIONAL(NODE(FUNC_PARAMS)),
-                        TOKEN_R(RPARENT, MISSING_RPAREN), NODE(BLOCK)));
-DEFINE(MAIN_FUNC_DEF, CONCAT(TOKEN(INTTK), TOKEN(MAINTK), TOKEN(LPARENT),
-                             TOKEN_R(RPARENT, MISSING_RPAREN), NODE(BLOCK)));
-DEFINE(FUNC_TYPE, OR(TOKEN(VOIDTK), TOKEN(INTTK)));
-DEFINE(FUNC_PARAMS, CONCAT(NODE(FUNC_PARAM),
-                           SEVERAL(CONCAT(TOKEN(COMMA), NODE(FUNC_PARAM)))));
-DEFINE(FUNC_PARAM, CONCAT(TOKEN(INTTK), TOKEN(IDENFR),
-                          OPTIONAL(CONCAT(TOKEN(LBRACK),
-                                          TOKEN_R(RBRACK, MISSING_RBRACKET)))));
-DEFINE(BLOCK, CONCAT(TOKEN(LBRACE), SEVERAL(OR(NODE(DECL), NODE(STMT))),
-                     TOKEN(RBRACE)));
-DEFINE(STMT, OR(CONCAT(NODE(L_VAL), TOKEN(ASSIGN), NODE(EXP),
-                       TOKEN_R(SEMICN, MISSING_SEMICOLON)),
-                CONCAT(NODE(EXP), TOKEN_R(SEMICN, MISSING_SEMICOLON)),
-                TOKEN(SEMICN), NODE(BLOCK),
-                CONCAT(TOKEN(IFTK), TOKEN(LPARENT), NODE(COND),
-                       TOKEN_R(RPARENT, MISSING_RPAREN), NODE(STMT),
-                       OPTIONAL(CONCAT(TOKEN(ELSETK), NODE(STMT)))),
-                CONCAT(TOKEN(FORTK), TOKEN(LPARENT), OPTIONAL(NODE(FOR_STMT)),
-                       TOKEN(SEMICN), OPTIONAL(NODE(COND)), TOKEN(SEMICN),
-                       OPTIONAL(NODE(FOR_STMT)),
-                       TOKEN_R(RPARENT, MISSING_RPAREN), NODE(STMT)),
-                CONCAT(TOKEN(BREAKTK), TOKEN_R(SEMICN, MISSING_SEMICOLON)),
-                CONCAT(TOKEN(CONTINUETK), TOKEN_R(SEMICN, MISSING_SEMICOLON)),
-                CONCAT(TOKEN(RETURNTK), OPTIONAL(NODE(EXP)),
-                       TOKEN_R(SEMICN, MISSING_SEMICOLON)),
-                CONCAT(TOKEN(PRINTFTK), TOKEN(LPARENT), TOKEN(STRCON),
-                       SEVERAL(CONCAT(TOKEN(COMMA), NODE(EXP))),
-                       TOKEN_R(RPARENT, MISSING_RPAREN),
-                       TOKEN_R(SEMICN, MISSING_SEMICOLON))));
-DEFINE(FOR_STMT, CONCAT(NODE(L_VAL), TOKEN(ASSIGN), NODE(EXP),
-                        SEVERAL(CONCAT(TOKEN(COMMA), NODE(L_VAL), TOKEN(ASSIGN),
-                                       NODE(EXP)))));
-DEFINE(EXP, NODE(ADD_EXP));
-DEFINE(CONST_EXP, NODE(ADD_EXP));
-DEFINE(COND, NODE(LOR_EXP));
-DEFINE(L_VAL, CONCAT(TOKEN(IDENFR),
-                     OPTIONAL(CONCAT(TOKEN(LBRACK), NODE(EXP),
-                                     TOKEN_R(RBRACK, MISSING_RBRACKET)))));
-DEFINE(PRIMARY_EXP,
-       OR(CONCAT(TOKEN(LPARENT), NODE(EXP), TOKEN_R(RPARENT, MISSING_RPAREN)),
-          NODE(L_VAL), NODE(NUMBER)));
-DEFINE(NUMBER, TOKEN(INTCON));
-DEFINE(UNARY_EXP,
-       OR(CONCAT(TOKEN(IDENFR), TOKEN(LPARENT), OPTIONAL(NODE(FUNC_RPARAMS)),
-                 TOKEN_R(RPARENT, MISSING_RPAREN)),
-          NODE(PRIMARY_EXP), CONCAT(NODE(UNARY_OP), NODE(UNARY_EXP))));
-DEFINE(UNARY_OP, OR(TOKEN(PLUS), TOKEN(MINU), TOKEN(NOT)));
-DEFINE(FUNC_RPARAMS,
-       CONCAT(NODE(EXP), SEVERAL(CONCAT(TOKEN(COMMA), NODE(EXP)))));
+       OR(n(EXP),  // 表达式初值
+          CONCAT(t(LBRACE),
+                 OPTIONAL(CONCAT(n(EXP), SEVERAL(CONCAT(t(COMMA), n(EXP))))),
+                 t(RBRACE)),  // 一维数组初值
+          t(STRCON)));        // 字符串初值
+DEFINE(FUNC_DEF,
+       CONCAT(n(FUNC_TYPE), t(IDENFR), t(LPARENT), OPTIONAL(n(FUNC_PARAMS)),
+              tr(RPARENT, MISSING_RPAREN), n(BLOCK)));
+DEFINE(MAIN_FUNC_DEF, CONCAT(t(INTTK), t(MAINTK), t(LPARENT),
+                             tr(RPARENT, MISSING_RPAREN), n(BLOCK)));
+DEFINE(FUNC_TYPE, OR(t(VOIDTK), n(BTYPE)));
+DEFINE(FUNC_PARAMS,
+       CONCAT(n(FUNC_PARAM), SEVERAL(CONCAT(t(COMMA), n(FUNC_PARAM)))));
+DEFINE(FUNC_PARAM,
+       CONCAT(n(BTYPE), t(IDENFR),
+              OPTIONAL(CONCAT(t(LBRACK), tr(RBRACK, MISSING_RBRACKET)))));
+DEFINE(BLOCK, CONCAT(t(LBRACE), SEVERAL(OR(n(DECL), n(STMT))), t(RBRACE)));
+DEFINE(STMT,
+       OR(CONCAT(n(L_VAL), t(ASSIGN), n(EXP),
+                 tr(SEMICN, MISSING_SEMICOLON)),          // 赋值语句
+          CONCAT(n(EXP), tr(SEMICN, MISSING_SEMICOLON)),  // Exp ';'
+          t(SEMICN),                                      // 包含空语句
+          n(BLOCK),                                       // 语句块
+          CONCAT(t(IFTK), t(LPARENT), n(COND), tr(RPARENT, MISSING_RPAREN),
+                 n(STMT), OPTIONAL(CONCAT(t(ELSETK), n(STMT)))),  // if-else
+          // CONCAT(t(FORTK), t(LPARENT), OPTIONAL(n(FOR_STMT)), t(SEMICN),
+          //        OPTIONAL(n(COND)), t(SEMICN), OPTIONAL(n(FOR_STMT)),
+          //        tr(RPARENT, MISSING_RPAREN), n(STMT)),
+          CONCAT(t(WHILETK), t(LPARENT), n(COND), tr(RPARENT, MISSING_RPAREN),
+                 n(STMT)),  // while 循环
+          CONCAT(t(SWITCHTK), t(LPARENT), n(EXP), tr(RPARENT, MISSING_RPAREN),
+                 t(LBRACE), SEVERAL(n(CASE_STMT)), t(RBRACE)),   // switch 语句
+          CONCAT(t(BREAKTK), tr(SEMICN, MISSING_SEMICOLON)),     // break
+          CONCAT(t(CONTINUETK), tr(SEMICN, MISSING_SEMICOLON)),  // continue
+          CONCAT(t(RETURNTK), OPTIONAL(n(EXP)),
+                 tr(SEMICN, MISSING_SEMICOLON)),  // return
+          CONCAT(t(PRINTFTK), t(LPARENT), t(STRCON),
+                 SEVERAL(CONCAT(t(COMMA), n(EXP))), tr(RPARENT, MISSING_RPAREN),
+                 tr(SEMICN, MISSING_SEMICOLON))));  // printf
+DEFINE(CASE_STMT, OR(CONCAT(t(CASETK), n(NUMBER), t(COLON), SEVERAL(n(STMT))),
+                     CONCAT(t(DEFAULTTK), t(COLON), SEVERAL(n(STMT)))));
+DEFINE(FOR_STMT,
+       CONCAT(n(L_VAL), t(ASSIGN), n(EXP),
+              SEVERAL(CONCAT(t(COMMA), n(L_VAL), t(ASSIGN), n(EXP)))));
+DEFINE(EXP, n(ADD_EXP));
+DEFINE(CONST_EXP, n(ADD_EXP));
+DEFINE(COND, n(LOR_EXP));
+DEFINE(L_VAL,
+       CONCAT(t(IDENFR), OPTIONAL(CONCAT(t(LBRACK), n(EXP),
+                                         tr(RBRACK, MISSING_RBRACKET)))));
+DEFINE(PRIMARY_EXP, OR(CONCAT(t(LPARENT), n(EXP), tr(RPARENT, MISSING_RPAREN)),
+                       n(L_VAL), n(NUMBER)));
+DEFINE(NUMBER, OR(t(INTCON), t(CHARCON)));
+DEFINE(UNARY_EXP, OR(CONCAT(t(IDENFR), t(LPARENT), OPTIONAL(n(FUNC_RPARAMS)),
+                            tr(RPARENT, MISSING_RPAREN)),  // 函数调用
+                     n(PRIMARY_EXP),                       // PrimaryExp
+                     CONCAT(n(UNARY_OP), n(UNARY_EXP)),    // 一元运算符
+                     CONCAT(t(LPARENT), n(BTYPE), t(RPARENT),
+                            n(UNARY_EXP))));  // 显式类型转换
+DEFINE(UNARY_OP, OR(t(PLUS), t(MINU), t(NOT)));
+DEFINE(FUNC_RPARAMS, CONCAT(n(EXP), SEVERAL(CONCAT(t(COMMA), n(EXP)))));
 
 template <ASTNode::Type type, typename UpperParser, typename... OpParser>
 struct ParseBinExp {
@@ -411,14 +420,12 @@ struct ParseBinExp {
 #define BINEXP(type, upper_parser, ...) \
     ParseBinExp<ASTNode::Type::type, upper_parser, __VA_ARGS__>
 
-DEFINE(MUL_EXP,
-       BINEXP(MUL_EXP, NODE(UNARY_EXP), TOKEN(MULT), TOKEN(DIV), TOKEN(MOD)));
-DEFINE(ADD_EXP, BINEXP(ADD_EXP, NODE(MUL_EXP), TOKEN(PLUS), TOKEN(MINU)));
-DEFINE(REL_EXP, BINEXP(REL_EXP, NODE(ADD_EXP), TOKEN(LSS), TOKEN(LEQ),
-                       TOKEN(GRE), TOKEN(GEQ)));
-DEFINE(EQ_EXP, BINEXP(EQ_EXP, NODE(REL_EXP), TOKEN(EQL), TOKEN(NEQ)));
-DEFINE(LAND_EXP, BINEXP(LAND_EXP, NODE(EQ_EXP), TOKEN(AND)));
-DEFINE(LOR_EXP, BINEXP(LOR_EXP, NODE(LAND_EXP), TOKEN(OR)));
+DEFINE(MUL_EXP, BINEXP(MUL_EXP, n(UNARY_EXP), t(MULT), t(DIV), t(MOD)));
+DEFINE(ADD_EXP, BINEXP(ADD_EXP, n(MUL_EXP), t(PLUS), t(MINU)));
+DEFINE(REL_EXP, BINEXP(REL_EXP, n(ADD_EXP), t(LSS), t(LEQ), t(GRE), t(GEQ)));
+DEFINE(EQ_EXP, BINEXP(EQ_EXP, n(REL_EXP), t(EQL), t(NEQ)));
+DEFINE(LAND_EXP, BINEXP(LAND_EXP, n(EQ_EXP), t(AND)));
+DEFINE(LOR_EXP, BINEXP(LOR_EXP, n(LAND_EXP), t(OR)));
 
 std::optional<Map> parse_grammer(Lexer::iterator& it) {
     Map   ret;

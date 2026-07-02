@@ -9,10 +9,13 @@ class Register {
     enum RegisterType { PhysicalRegister = 0, StackRegister, VirtualRegister };
 
    private:
-#ifdef __clang__
+#if defined(__clang__)
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wnested-anon-types"
 #pragma clang diagnostic ignored "-Wgnu-anonymous-struct"
+#elif defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wpedantic"
 #endif
     union {
         struct {
@@ -21,8 +24,10 @@ class Register {
         };
         uint32_t val : 32;
     };
-#ifdef __clang__
+#if defined(__clang__)
 #pragma clang diagnostic pop
+#elif defined(__GNUC__)
+#pragma GCC diagnostic pop
 #endif
 
    public:
