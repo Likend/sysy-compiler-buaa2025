@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cassert>
+#include <cstdint>
 #include <ostream>
 #include <string_view>
 #include <unordered_map>
@@ -84,9 +85,10 @@ class Token {
     size_t col  = 1;
 
     constexpr operator bool() const { return type != Token::Type::NONE; }
-};
 
-// constexpr Token TokNone = {};
+    int32_t     evaluateIntLiteral() const;
+    std::string evaluateStrLiteral() const;
+};
 
 #ifdef DEBUG_TOKEN_TYPE_NAME
 [[nodiscard]] std::string_view token_type_name(Token::Type type);

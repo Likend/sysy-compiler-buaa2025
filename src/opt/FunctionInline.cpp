@@ -137,7 +137,7 @@ void InlineOnce(Function* caller, Function* callee, CallInst* ci) {
 
     // replace arguments
     auto cinstArgIt  = ci->arg_begin();
-    auto calleeArgIt = callee->args.begin();
+    auto calleeArgIt = callee->arg_begin();
     while (true) {
         if (cinstArgIt == ci->arg_end()) break;
 

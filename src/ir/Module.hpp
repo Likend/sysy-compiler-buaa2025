@@ -22,7 +22,7 @@ class Module : public IntrusiveList<Function> {
 
    public:
     ~Module() {
-        // 手动调用 IntrusiveList 的析构，保证此时 symbolTable 有效
+        // 在 symbolTable 有效时先析构 IntrusiveList
         this->clear();
     }
 

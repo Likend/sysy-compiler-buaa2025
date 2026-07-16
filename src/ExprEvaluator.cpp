@@ -1,0 +1,389 @@
+#include "ExprEvaluator.hpp"
+
+#include <cstddef>
+
+#include "ast_node.hpp"
+#include "ir/BasicBlock.hpp"
+#include "type.hpp"
+#include "util/assert.hpp"
+
+ExprConstEvaluator::result ExprConstEvaluator::operator()(Exp* expr) {
+    return eval(expr, AccessPath{});
+}
+
+ExprConstEvaluator::result ExprConstEvaluator::eval(Exp* e, AccessPath path) {
+    NOT_NULL(e);
+
+    if (auto* ile = dynamic_cast<IntLiteralExp*>(e))
+        return eval(ile, std::move(path));
+    else if (auto* sle = dynamic_cast<StringLiteralExp*>(e))
+        return eval(sle, std::move(path));
+    else if (auto* dre = dynamic_cast<DeclRefExp*>(e))
+        return eval(dre, std::move(path));
+    else if (auto* ire = dynamic_cast<ImplicitCastExpr*>(e))
+        return eval(ire, std::move(path));
+    else if (auto* fce = dynamic_cast<FuncCallExp*>(e))
+        return eval(fce, std::move(path));
+    else if (auto* aae = dynamic_cast<ArrayAccessExp*>(e))
+        return eval(aae, std::move(path));
+    else if (auto* boe = dynamic_cast<BinaryOpExp*>(e))
+        return eval(boe, std::move(path));
+    else if (auto* uoe = dynamic_cast<UnaryOpExp*>(e))
+        return eval(uoe, std::move(path));
+
+    UNREACHABLE();
+}
+
+ExprConstEvaluator::result ExprConstEvaluator::eval(IntLiteralExp* ile,
+                                                    AccessPath     path) {
+    if (path.empty())
+        return result::Success{ile->getValue()};
+    else
+        return result::Fail{};
+}
+
+ExprConstEvaluator::result ExprConstEvaluator::eval(StringLiteralExp* sle,
+                                                    AccessPath        path) {
+    if (path.size() == 1) {
+        return path[0].match(
+            [sle](const AccessPathPart::Index& index) -> result {
+                int32_t     idx = index.Val;
+                std::string str = sle->getValue();
+                if (static_cast<size_t>(idx) < str.size())
+                    return result::Success{str[idx]};
+                else
+                    return result::Fail{};
+            },
+            [](const auto&) -> result { return result::Fail{}; });
+    }
+    return result::Fail{};
+}
+
+ExprConstEvaluator::result ExprConstEvaluator::eval(DeclRefExp* dre,
+                                                    AccessPath  path) {
+    Decl* decl = dre->getDecl();
+    if (!decl) return result::Fail{};
+
+    if (auto* vd = dynamic_cast<VarDecl*>(decl)) {
+        if (!vd->isConst()) return result::Fail{};
+
+        size_t accessInitIndex = -1;
+        if (!vd->isArray() && path.size() == 0)
+            accessInitIndex = 0;
+        else if (vd->isArray() && path.size() == 1)
+            accessInitIndex = path[0].match(
+                [](const AccessPathPart::Index& index) { return index.Val; },
+                [](const auto&) { return -1; });
+
+        size_t maxInit = vd->getArraySize().value_or(1);
+
+        if (accessInitIndex < maxInit) {
+            if (accessInitIndex < vd->init_size())
+                return eval(vd->inits()[accessInitIndex], AccessPath{});
+            else
+                return result::Success{0};
+        }
+    }
+    // 函数声明均为非编译期常量
+    return result::Fail{};
+}
+
+ExprConstEvaluator::result ExprConstEvaluator::eval(ImplicitCastExpr* ice,
+                                                    AccessPath        path) {
+    switch (ice->getKind()) {
+        case ImplicitCastExpr::LValueToRValue:
+        case ImplicitCastExpr::ArrayToPointerDecay:
+        case ImplicitCastExpr::FunctionToPointerDecay:
+            return eval(ice->getBaseExpr(), std::move(path));
+    }
+}
+
+ExprConstEvaluator::result ExprConstEvaluator::eval(FuncCallExp*, AccessPath) {
+    return result::Fail{};
+}
+
+ExprConstEvaluator::result ExprConstEvaluator::eval(ArrayAccessExp* aae,
+                                                    AccessPath      path) {
+    return eval(aae->getIndexExp(), AccessPath{})
+        .match(
+            [&](const result::Success& suc) {
+                path.push_back(AccessPathPart::Index{suc.Val});
+                return eval(aae->getBaseExp(), std::move(path));
+            },
+            [](const result::Fail& f) -> result { return f; });
+}
+
+ExprConstEvaluator::result ExprConstEvaluator::eval(BinaryOpExp* boe,
+                                                    AccessPath   path) {
+    if (path.size() > 0) return result::Fail{};
+
+    auto lhsResult = eval(boe->getLhsExp(), AccessPath{});
+    if (!lhsResult) return result::Fail{};
+    auto rhsResult = eval(boe->getRhsExp(), AccessPath{});
+    if (!rhsResult) return result::Fail{};
+
+    auto l = lhsResult.get<result::Success>().Val;
+    auto r = rhsResult.get<result::Success>().Val;
+
+    switch (boe->getOperator()) {
+        case BinaryOpExp::Op::PLUS:
+            return result::Success{l + r};
+        case BinaryOpExp::Op::MINU:
+            return result::Success{l - r};
+        case BinaryOpExp::Op::MULT:
+            return result::Success{l * r};
+        case BinaryOpExp::Op::DIV:
+            if (r) return result::Success{l / r};
+            break;
+        case BinaryOpExp::Op::MOD:
+            if (r) return result::Success{l % r};
+            break;
+        case BinaryOpExp::Op::LSS:
+            return result::Success{l < r};
+        case BinaryOpExp::Op::LEQ:
+            return result::Success{l <= r};
+        case BinaryOpExp::Op::GRE:
+            return result::Success{l > r};
+        case BinaryOpExp::Op::GEQ:
+            return result::Success{l >= r};
+        case BinaryOpExp::Op::EQL:
+            return result::Success{l == r};
+        case BinaryOpExp::Op::NEQ:
+            return result::Success{l != r};
+        case BinaryOpExp::Op::AND:
+            return result::Success{l && r};
+        case BinaryOpExp::Op::OR:
+            return result::Success{l || r};
+        case BinaryOpExp::Op::ASSIGN:
+            return result::Success{r};
+    }
+    return result::Fail{};
+}
+
+ExprConstEvaluator::result ExprConstEvaluator::eval(UnaryOpExp* uoe,
+                                                    AccessPath  path) {
+    if (path.size() > 0) return result::Fail{};
+
+    auto exprResult = eval(uoe, AccessPath{});
+    if (!exprResult) return result::Fail{};
+
+    auto e = exprResult.get<result::Success>().Val;
+
+    switch (uoe->getOperator()) {
+        case UnaryOpExp::Op::PLUS:
+            return result::Success{+e};
+        case UnaryOpExp::Op::MINU:
+            return result::Success{-e};
+        case UnaryOpExp::Op::NOT:
+            return result::Success{!e};
+    }
+}
+
+ExprValueEvaluator::result ExprValueEvaluator::evalRValue(Exp* e) {
+    NOT_NULL(e);
+    ASSERT_WITH(!e->getType()->isErrorType(), "Expr type is ErrorType");
+
+    if (auto* ile = dynamic_cast<IntLiteralExp*>(e))
+        return evalRValue(ile);
+    else if (auto* sle = dynamic_cast<StringLiteralExp*>(e))
+        return evalRValue(sle);
+    else if (auto* dre = dynamic_cast<DeclRefExp*>(e))
+        return evalRValue(dre);
+    else if (auto* fce = dynamic_cast<FuncCallExp*>(e))
+        return evalRValue(fce);
+    else if (auto* aae = dynamic_cast<ArrayAccessExp*>(e))
+        return evalRValue(aae);
+    else if (auto* boe = dynamic_cast<BinaryOpExp*>(e))
+        return evalRValue(boe);
+    else if (auto* uoe = dynamic_cast<UnaryOpExp*>(e))
+        return evalRValue(uoe);
+
+    UNREACHABLE();
+}
+
+ExprValueEvaluator::result ExprValueEvaluator::evalRValue(IntLiteralExp* ile) {
+    NOT_NULL(ile);
+    return {/*value=*/builder.getInt32(ile->getValue())};
+}
+
+ExprValueEvaluator::result ExprValueEvaluator::evalRValue(
+    StringLiteralExp* sle) {
+    NOT_NULL(sle);
+    return {/*value=*/
+            builder.CreateGlobalString(sle->getValue(), ".str")};
+}
+
+ExprValueEvaluator::result ExprValueEvaluator::evalRValue(DeclRefExp* dre) {
+    NOT_NULL(dre);
+
+    Decl* decl = dre->getDecl();
+    return {declMap.at(decl)};
+}
+
+ExprValueEvaluator::result ExprValueEvaluator::evalRValue(
+    ImplicitCastExpr* ice) {
+    NOT_NULL(ice);
+
+    switch (ice->getKind()) {
+        case ImplicitCastExpr::LValueToRValue: {
+            ir::Value* v = evalLValue(ice->getBaseExpr()).value;
+            v            = builder.CreateLoad(ice->getType()->toIr(builder), v,
+                                              "load.lval");
+            return {v};
+        }
+        case ImplicitCastExpr::ArrayToPointerDecay:
+        case ImplicitCastExpr::FunctionToPointerDecay:
+            return evalRValue(ice->getBaseExpr());
+            DEFAULT_UNREACHABLE();
+    }
+}
+
+ExprValueEvaluator::result ExprValueEvaluator::evalRValue(FuncCallExp* fce) {
+    NOT_NULL(fce);
+
+    // Evaluate function pointer.
+    Exp*       funcExpr = fce->getFuncExpr();
+    ir::Value* callee   = evalRValue(funcExpr).value;
+
+    // Evaluate function arguments.
+    std::vector<ir::Value*> args;
+    for (auto* argExpr : fce->params()) {
+        args.push_back(evalRValue(argExpr).value);
+    }
+
+    auto* pointerTy = NOT_NULL(dynamic_cast<PointerType*>(funcExpr->getType()));
+
+    Type* funcPtrTy = pointerTy->getPointeeType();
+    auto* funcTy    = NOT_NULL(dynamic_cast<FunctionType*>(funcPtrTy));
+
+    return {builder.CreateCall(funcTy->toIr(builder), callee, args, "call")};
+}
+
+ExprValueEvaluator::result ExprValueEvaluator::evalRValue(ArrayAccessExp* aae) {
+    NOT_NULL(aae);
+
+    // Evaluate array pointer expression.
+    Exp*       arrExpr = aae->getBaseExp();
+    ir::Value* arrVal  = evalRValue(arrExpr).value;
+
+    // Evaluate index expression.
+    Exp*       idxExpr = aae->getIndexExp();
+    ir::Value* idxVal  = evalRValue(idxExpr).value;
+
+    return {builder.CreateGEP(aae->getType()->toIr(builder), arrVal, {idxVal},
+                              "access")};
+}
+
+ExprValueEvaluator::result ExprValueEvaluator::evalRValue(BinaryOpExp* boe) {
+    NOT_NULL(boe);
+
+    Exp* lExpr = boe->getLhsExp();
+    Exp* rExpr = boe->getRhsExp();
+
+    ir::Value* l;
+    ir::Value* r = evalRValue(rExpr).value;
+
+    if (boe->getOperator() == BinaryOpExp::Op::ASSIGN) {
+        // LHS is LValue, `l` will be `ir::PointerType*`
+        l = evalLValue(lExpr).value;
+        builder.CreateStore(/*val=*/r, /*ptr=*/l);
+        return {r};
+    }
+
+    l = evalRValue(lExpr).value;
+
+    switch (boe->getOperator()) {
+        case BinaryOpExp::Op::PLUS:
+            return {builder.CreateNSWAdd(l, r, "add")};
+        case BinaryOpExp::Op::MINU:
+            return {builder.CreateNSWSub(l, r, "sub")};
+        case BinaryOpExp::Op::MULT:
+            return {builder.CreateNSWMul(l, r, "mul")};
+        case BinaryOpExp::Op::DIV:
+            return {builder.CreateSDiv(l, r, "sdiv")};
+        case BinaryOpExp::Op::MOD:
+            return {builder.CreateSRem(l, r, "srem")};
+        case BinaryOpExp::Op::LSS: {
+            auto* v = builder.CreateICmpSLT(l, r, "slt");
+            return {builder.CreateZExt(v, builder.getInt32Ty(), "ext")};
+        }
+        case BinaryOpExp::Op::LEQ: {
+            auto* v = builder.CreateICmpSLE(l, r, "sle");
+            return {builder.CreateZExt(v, builder.getInt32Ty(), "ext")};
+        }
+        case BinaryOpExp::Op::GRE: {
+            auto* v = builder.CreateICmpSGT(l, r, "sgt");
+            return {builder.CreateZExt(v, builder.getInt32Ty(), "ext")};
+        }
+        case BinaryOpExp::Op::GEQ: {
+            auto* v = builder.CreateICmpSGE(l, r, "sge");
+            return {builder.CreateZExt(v, builder.getInt32Ty(), "ext")};
+        }
+        case BinaryOpExp::Op::EQL: {
+            auto* v = builder.CreateICmpEQ(l, r, "eq");
+            return {builder.CreateZExt(v, builder.getInt32Ty(), "ext")};
+        }
+        case BinaryOpExp::Op::NEQ: {
+            auto* v = builder.CreateICmpNE(l, r, "ne");
+            return {builder.CreateZExt(v, builder.getInt32Ty(), "ext")};
+        }
+        case BinaryOpExp::Op::AND:
+            // TODO: requires PHI nodes
+            // ir::BasicBlock* rhsBB =
+            //     ir::BasicBlock::Create(builder.getContext(),
+            //     "land.rhs",
+            //                            builder.GetInsertBlock()->parent());
+            // ir::BasicBlock* endBB =
+            //     ir::BasicBlock::Create(builder.getContext(),
+            //     "land.end",
+            //                            builder.GetInsertBlock()->parent());
+        case BinaryOpExp::Op::OR:
+            UNREACHABLE();  // TODO
+        case BinaryOpExp::Op::ASSIGN:
+            UNREACHABLE();
+    }
+}
+
+void ExprValueEvaluator::evalCondition(Exp* e, ir::BasicBlock* trueBB,
+                                       ir::BasicBlock* falseBB) {
+    if (auto* bop = dynamic_cast<BinaryOpExp*>(e)) {
+        switch (bop->getOperator()) {
+            case BinaryOpExp::Op::AND:
+                return evalConditionAnd(bop, trueBB, falseBB);
+            case BinaryOpExp::Op::OR:
+                return evalConditionOr(bop, trueBB, falseBB);
+            default:
+                break;
+        }
+    }
+
+    ir::Value* val = evalRValue(e).value;
+    val            = builder.CreateICmpNE(val, builder.getInt32(0), "tobool");
+    builder.CreateCondBr(val, trueBB, falseBB);
+}
+
+void ExprValueEvaluator::evalConditionAnd(BinaryOpExp*    bop,
+                                          ir::BasicBlock* trueBB,
+                                          ir::BasicBlock* falseBB) {
+    ASSERT_WITH(bop->getOperator() == BinaryOpExp::Op::AND, "Must be LAnd");
+    ir::BasicBlock* nextBB =
+        ir::BasicBlock::Create(builder.getContext(), "land.next");
+    Exp* lhs = bop->getLhsExp();
+    Exp* rhs = bop->getRhsExp();
+    evalCondition(lhs, nextBB, falseBB);
+    builder.SetInsertPoint(nextBB);
+    evalCondition(rhs, trueBB, falseBB);
+}
+
+void ExprValueEvaluator::evalConditionOr(BinaryOpExp*    bop,
+                                         ir::BasicBlock* trueBB,
+                                         ir::BasicBlock* falseBB) {
+    ASSERT_WITH(bop->getOperator() == BinaryOpExp::Op::OR, "Must be LOr");
+    ir::BasicBlock* nextBB =
+        ir::BasicBlock::Create(builder.getContext(), "lor.next");
+    Exp* lhs = bop->getLhsExp();
+    Exp* rhs = bop->getRhsExp();
+    evalCondition(lhs, trueBB, nextBB);
+    builder.SetInsertPoint(nextBB);
+    evalCondition(rhs, trueBB, falseBB);
+}

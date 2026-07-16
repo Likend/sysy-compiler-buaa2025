@@ -13,6 +13,9 @@ class LLVMContext {
     LLVMContext(const LLVMContext&)            = delete;
     LLVMContext& operator=(const LLVMContext&) = delete;
 
+    LLVMContext(LLVMContext&&)            = default;
+    LLVMContext& operator=(LLVMContext&&) = default;
+
    private:
     friend class Module;
     void addModule(Module*);

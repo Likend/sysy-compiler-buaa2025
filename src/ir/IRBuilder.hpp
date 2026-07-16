@@ -45,9 +45,9 @@ class IRBuilder {
         if (addNull) str.push_back('\0');
         Module* module   = bb->parent()->parent();
         auto*   constStr = ConstantString::getString(context, std::move(str));
-        auto*   gv       = new GlobalVariable{constStr->getType(), true,
-                                      GlobalValue::InternalLinkage, constStr,
-                                      std::move(name)};
+        auto*   gv = new GlobalVariable{constStr->getType(), true,
+                                        GlobalValue::InternalLinkage, constStr,
+                                        std::move(name)};
         module->globals.push_back(gv);
         return gv;
     }
@@ -57,6 +57,7 @@ class IRBuilder {
     ConstantInt* getInt32(uint32_t v) {
         return ConstantInt::get(getInt32Ty(), static_cast<int32_t>(v));
     }
+    PoisonValue* getPoisonPtr() { return PoisonValue::get(getPtrTy()); }
 
     // Instructions
     ReturnInst* CreateRetVoid() {

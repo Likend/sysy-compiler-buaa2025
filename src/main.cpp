@@ -72,7 +72,7 @@ void print_error_infos() {
     }
 }
 
-void print_ast(const ASTNode& ast) {
+void print_ast(const CSTNode& ast) {
     std::ofstream output{"./parser.txt", std::ios_base::out};
     output << ast;
 }
@@ -97,13 +97,13 @@ int main() {
         auto  it  = lexer.begin();
         auto  map = parse_grammer(it);
 
-        const auto* const ast = map->get(ASTNode::Type::COMP_UNIT);
+        const auto* const ast = map->get(CSTNode::Type::COMP_UNIT);
 
         if (ast) {
             print_ast(*ast);
 
-            // Visitor visitor{*ast};
-            // print_symbol_record(visitor.records);
+            Visitor visitor{*ast};
+            print_symbol_record(visitor.records);
 
             // if (error_infos.empty()) {
             //     std::ofstream ir_file{"llvm_ir.txt", std::ios_base::out};

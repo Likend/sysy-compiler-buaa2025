@@ -1,0 +1,640 @@
+#include "cst_visitor.hpp"
+
+#include <memory>
+#include <sstream>
+#include <string_view>
+#include <variant>
+
+#include "ast_node.hpp"
+#include "error.hpp"
+#include "grammer.hpp"
+#include "token.hpp"
+#include "type.hpp"
+#include "util/assert.hpp"
+#include "util/lambda_overload.hpp"
+
+#define UNEXPECTED_TYPE(type) \
+    assert_throw(ANNOTATE_LOCATION, "Unexpected type:", (type));
+
+#define ASSERT_AST_TYPE(t, node)                                      \
+    do {                                                              \
+        if ((node).type != CSTNode::Type::t) {                        \
+            assert_throw(ANNOTATE_LOCATION,                           \
+                         "Assert type of [" #node "] failed! Expect", \
+                         CSTNode::Type::t, "get", (node).type);       \
+        }                                                             \
+    } while (0)
+
+#define ASSERT_TOKEN_TYPE(t, token)                                   \
+    do {                                                              \
+        if ((token).type != Token::Type::t) {                         \
+            assert_throw(ANNOTATE_LOCATION,                           \
+                         "Assert type of [" #token "] failed!Expect", \
+                         Token::Type::t, "get", (token).type);        \
+        }                                                             \
+    } while (0)
+
+using CstNodePtr = std::unique_ptr<CSTNode>;
+
+Token CSTVisitor::visitNumber(const CSTNode& node) {
+    ASSERT_AST_TYPE(NUMBER, node);
+    return node[Token::Type::INTCON];
+}
+
+Type* CSTVisitor::visitBType(const CSTNode& node) {
+    ASSERT_AST_TYPE(BTYPE, node);
+    if (node.get(Token::Type::INTTK)) {
+        return Type::getIntType();
+    } else if (node.get(Token::Type::CHARTK)) {
+        return Type::getCharType();
+    } else {
+        UNREACHABLE();
+    }
+}
+
+// 基本表达式
+// PrimaryExp -> '(' Exp ')' | LVal | Number
+Exp* CSTVisitor::visitPrimaryExp(const CSTNode& node) {
+    ASSERT_AST_TYPE(PRIMARY_EXP, node);
+    if (const CSTNode* exp = node.get(CSTNode::Type::EXP)) {
+        return visitExp(*exp);
+    } else if (const CSTNode* lval = node.get(CSTNode::Type::L_VAL)) {
+        Exp* e = visitLVal(*lval);
+        e      = ctx.Make<ImplicitCastExpr>(e, e->getType(),
+                                            ImplicitCastExpr::LValueToRValue);
+        return e;
+    } else if (const CSTNode* number = node.get(CSTNode::Type::NUMBER)) {
+        return ctx.Make<IntLiteralExp>(visitNumber(*number));
+    } else {
+        UNREACHABLE();
+    }
+}
+
+// 一元表达式
+// UnaryExp -> PrimaryExp | Ident '(' [FuncRParams] ')' | UnaryOp UnaryExp
+// FuncRParams -> Exp { ',' Exp }
+// UnaryOp -> '+' | '−' | '!'
+Exp* CSTVisitor::visitUnaryExp(const CSTNode& node) {
+    ASSERT_AST_TYPE(UNARY_EXP, node);
+    if (const CSTNode* primaryExp = node.get(CSTNode::Type::PRIMARY_EXP)) {
+        return visitPrimaryExp(*primaryExp);
+    } else if (const Token* ident = node.get(Token::Type::IDENFR)) {
+        auto* funcDeclRef = ctx.Make<DeclRefExp>(*ident);
+        funcDeclRef->LinkDecl(FindDecl(*ident));
+        auto* funcCallExp = ctx.Make<FuncCallExp>(funcDeclRef);
+        // 处理函数参数
+        if (const CSTNode* funcRParams =
+                node.get(CSTNode::Type::FUNC_RPARAMS)) {
+            for (const CSTNode& exp :
+                 funcRParams->equal_range(CSTNode::Type::EXP)) {
+                funcCallExp->params_push_back(visitExp(exp));
+            }
+        }
+        return funcCallExp;
+    } else if (const CSTNode* op = node.get(CSTNode::Type::UNARY_OP)) {
+        const auto&    opToken  = std::get<Token>(*op->begin());
+        const CSTNode& unaryExp = node[CSTNode::Type::UNARY_EXP];
+        return ctx.Make<UnaryOpExp>(opToken, visitUnaryExp(unaryExp));
+    } else {
+        UNREACHABLE();
+    }
+}
+
+// 左值表达式
+// LVal -> Ident ['[' Exp ']']
+Exp* CSTVisitor::visitLVal(const CSTNode& node) {
+    ASSERT_AST_TYPE(L_VAL, node);
+
+    Token ident   = node[Token::Type::IDENFR];
+    auto* refExpr = ctx.Make<DeclRefExp>(ident);
+    refExpr->LinkDecl(FindDecl(ident));
+    Exp* e = refExpr;
+
+    if (const CSTNode* exp = node.get(CSTNode::Type::EXP)) {
+        Token lbrackToken = node[Token::Type::LBRACK];
+        if (auto* arrTy = dynamic_cast<ArrayType*>(e->getType())) {
+            auto* pTy = PointerType::get(arrTy->getBaseType());
+            e         = ctx.Make<ImplicitCastExpr>(
+                e, pTy, ImplicitCastExpr::ArrayToPointerDecay);
+        }
+        e = ctx.Make<ArrayAccessExp>(lbrackToken, e, visitExp(*exp));
+    }
+    return e;
+}
+
+Exp* CSTVisitor::visitBinExp(
+    const CSTNode& node,
+    Exp* (CSTVisitor::*visitParentCallback)(const CSTNode&)) {
+    auto it = node.begin();
+
+    const auto& child = std::get<CstNodePtr>(*it);
+    ++it;
+
+    Exp* exp = (this->*visitParentCallback)(*child);
+    while (it != node.end()) {
+        const auto& op = std::get<Token>(*it);
+        ++it;
+
+        const auto& child = std::get<CstNodePtr>(*it);
+        ++it;
+        Exp* other = (this->*visitParentCallback)(*child);
+        exp        = ctx.Make<BinaryOpExp>(op, exp, other);
+    }
+    return exp;
+}
+
+Exp* CSTVisitor::visitMulExp(const CSTNode& node) {
+    ASSERT_AST_TYPE(MUL_EXP, node);
+    return visitBinExp(node, &CSTVisitor::visitUnaryExp);
+}
+
+Exp* CSTVisitor::visitAddExp(const CSTNode& node) {
+    ASSERT_AST_TYPE(ADD_EXP, node);
+    return visitBinExp(node, &CSTVisitor::visitMulExp);
+}
+
+Exp* CSTVisitor::visitRelExp(const CSTNode& node) {
+    ASSERT_AST_TYPE(REL_EXP, node);
+    return visitBinExp(node, &CSTVisitor::visitAddExp);
+}
+
+Exp* CSTVisitor::visitEqExp(const CSTNode& node) {
+    ASSERT_AST_TYPE(EQ_EXP, node);
+    return visitBinExp(node, &CSTVisitor::visitRelExp);
+}
+
+Exp* CSTVisitor::visitLandExp(const CSTNode& node) {
+    ASSERT_AST_TYPE(LAND_EXP, node);
+    return visitBinExp(node, &CSTVisitor::visitEqExp);
+}
+
+Exp* CSTVisitor::visitLorExp(const CSTNode& node) {
+    ASSERT_AST_TYPE(LOR_EXP, node);
+    return visitBinExp(node, &CSTVisitor::visitLandExp);
+}
+
+Exp* CSTVisitor::visitExp(const CSTNode& node) {
+    if (node.type != CSTNode::Type::EXP &&
+        node.type != CSTNode::Type::CONST_EXP) {
+        UNEXPECTED_TYPE(node.type);
+    }
+
+    const CSTNode& addExp = node[CSTNode::Type::ADD_EXP];
+    return visitAddExp(addExp);
+}
+
+Exp* CSTVisitor::visitCond(const CSTNode& node) {
+    ASSERT_AST_TYPE(COND, node);
+    const CSTNode& lorExp = node[CSTNode::Type::LOR_EXP];
+    return visitLorExp(lorExp);
+}
+
+// 语句 Stmt -> LVal '=' Exp ';'
+//             | [Exp] ';'
+//             | Block
+//             | 'if' '(' Cond ')' Stmt [ 'else' Stmt ]
+//             | 'while' '(' Cond ')' Stmt
+//             | 'switch' '(' Exp ')' '{' { CaseStmt } '}'
+//             | 'break' ';'
+//             | 'continue' ';'
+//             | 'return' [Exp] ';'
+//             | 'printf''('StringConst {','Exp}')'';'
+Stmt* CSTVisitor::visitStmt(const CSTNode& node) {
+    ASSERT_AST_TYPE(STMT, node);
+
+    auto invokeNodeChild = [&](const CstNodePtr& firstNode) -> Stmt* {
+        switch (firstNode.get()->type) {
+            case CSTNode::Type::L_VAL:
+                return visitAssignStmt(node);
+            case CSTNode::Type::EXP:
+                return visitExpStmt(node);
+            case CSTNode::Type::BLOCK:
+                return visitBlockStmt(node);
+            default:
+                UNEXPECTED_TYPE(firstNode.get()->type);
+        }
+    };
+
+    auto invokeTokenChild = [&](const Token& firstToken) -> Stmt* {
+        switch (firstToken.type) {
+            case Token::Type::SEMICN:
+                return nullptr;
+            case Token::Type::IFTK:
+                return visitIfStmt(node);
+            case Token::Type::WHILETK:
+                return visitWhileStmt(node);
+            case Token::Type::SWITCHTK:
+                return visitSwitchStmt(node);
+            case Token::Type::BREAKTK:
+                return visitBreakStmt(node);
+            case Token::Type::CONTINUETK:
+                return visitContinueStmt(node);
+            case Token::Type::RETURNTK:
+                return visitReturnStmt(node);
+            case Token::Type::PRINTFTK:
+                return visitPrintfStmt(node);
+            default:
+                UNEXPECTED_TYPE(firstToken.type);
+        }
+    };
+
+    return std::visit(overloaded{invokeNodeChild, invokeTokenChild},
+                      *node.begin());
+}
+
+Stmt* CSTVisitor::visitAssignStmt(const CSTNode& node) {
+    Token          assignToken = node[Token::Type::ASSIGN];
+    const auto&    lvalNode    = std::get<CstNodePtr>(*node.begin());
+    const CSTNode& expNode     = node[CSTNode::Type::EXP];
+    Exp*           lhsExp      = visitLVal(*lvalNode);
+    Exp*           rhsExp      = visitExp(expNode);
+    Exp* assignExp = ctx.Make<BinaryOpExp>(assignToken, lhsExp, rhsExp);
+    return ctx.Make<ExpStmt>(assignExp);
+}
+
+Stmt* CSTVisitor::visitExpStmt(const CSTNode& node) {
+    const auto& expNode = std::get<CstNodePtr>(*node.begin());
+    return ctx.Make<ExpStmt>(visitExp(*expNode));
+}
+
+Stmt* CSTVisitor::visitBlockStmt(const CSTNode& node) {
+    EnterScope();
+    const auto& blockNode = std::get<CstNodePtr>(*node.begin());
+    Block*      block     = visitBlock(*blockNode);
+    PopScope();
+    return ctx.Make<BlockStmt>(block);
+}
+
+// 'if' '(' Cond ')' Stmt [ 'else' Stmt ]
+Stmt* CSTVisitor::visitIfStmt(const CSTNode& node) {
+    Token ifToken = node[Token::Type::IFTK];
+
+    const CSTNode& condNode = node[CSTNode::Type::COND];
+    Exp*           cond     = visitCond(condNode);
+
+    auto stmtRange = node.equal_range(CSTNode::Type::STMT);
+
+    auto stmtIt = stmtRange.begin();
+    ASSERT(stmtIt != stmtRange.end());
+    Stmt* ifStmt = visitStmt(*stmtIt);
+    ++stmtIt;
+
+    Stmt* elseStmt = nullptr;
+    if (stmtIt != stmtRange.end()) {
+        elseStmt = visitStmt(*stmtIt);
+    }
+
+    return ctx.Make<IfStmt>(ifToken, cond, ifStmt, elseStmt);
+}
+
+// 'while' '(' Cond ')' Stmt
+Stmt* CSTVisitor::visitWhileStmt(const CSTNode& node) {
+    Token whileToken = node[Token::Type::WHILETK];
+
+    const CSTNode& condNode = node[CSTNode::Type::COND];
+    const CSTNode& stmtNode = node[CSTNode::Type::STMT];
+
+    Exp*  cond      = visitCond(condNode);
+    auto* whileStmt = ctx.Make<WhileStmt>(whileToken, cond);
+
+    breakableScope.push(whileStmt);
+    continuableScope.push(whileStmt);
+    Stmt* stmt = visitStmt(stmtNode);
+    breakableScope.pop();
+    continuableScope.pop();
+
+    whileStmt->setStmt(stmt);
+    return whileStmt;
+}
+
+// 'switch' '(' Exp ')' '{' { CaseStmt } '}'
+Stmt* CSTVisitor::visitSwitchStmt(const CSTNode& node) {
+    Token switchToken = node[Token::Type::SWITCHTK];
+
+    const CSTNode& exprNode   = node[CSTNode::Type::EXP];
+    Exp*           expr       = visitExp(exprNode);
+    auto*          switchStmt = ctx.Make<SwitchStmt>(switchToken, expr);
+
+    breakableScope.push(switchStmt);
+    auto caseRange = node.equal_range(CSTNode::Type::CASE_STMT);
+    for (const auto& caseNode : caseRange) {
+        switchStmt->push_back(visitCaseBranch(caseNode));
+    }
+    breakableScope.pop();
+    return switchStmt;
+}
+
+//  CaseStmt -> 'case' Number ':' { Stmt } | 'default' ':' { Stmt }
+CaseBranch* CSTVisitor::visitCaseBranch(const CSTNode& node) {
+    const auto& tagToken = std::get<Token>(*node.begin());
+    if (tagToken.type != Token::Type::CASETK &&
+        tagToken.type != Token::Type::DEFAULTTK) {
+        UNEXPECTED_TYPE(tagToken.type);
+    }
+
+    ASSERT_AST_TYPE(CASE_STMT, node);
+    std::variant<CaseBranch::Case, CaseBranch::Default> tag;
+    if (const CSTNode* numberNode = node.get(CSTNode::Type::NUMBER)) {
+        tag = CaseBranch::Case{visitNumber(*numberNode)};
+    } else {
+        tag = CaseBranch::Default{};
+    }
+
+    auto* caseBranch = ctx.Make<CaseBranch>(tagToken, tag);
+    for (const auto& stmtNode : node.equal_range(CSTNode::Type::STMT)) {
+        Stmt* stmt = visitStmt(stmtNode);
+        if (stmt) caseBranch->push_back(stmt);
+    }
+    return caseBranch;
+}
+
+// 'return' [Exp] ';'
+Stmt* CSTVisitor::visitReturnStmt(const CSTNode& node) {
+    Token returnToken = node[Token::Type::RETURNTK];
+
+    Exp* exp = nullptr;
+    if (const CSTNode* expNode = node.get(CSTNode::Type::EXP)) {
+        exp = visitExp(*expNode);
+    }
+    return ctx.Make<ReturnStmt>(returnToken, exp);
+}
+
+// 'break' ';'
+Stmt* CSTVisitor::visitBreakStmt(const CSTNode& node) {
+    Token breakToken = node[Token::Type::BREAKTK];
+    auto* stmt       = ctx.Make<BreakStmt>(breakToken);
+    stmt->setTargetScope(breakableScope.top());
+    return stmt;
+}
+
+// 'continue' ';'
+Stmt* CSTVisitor::visitContinueStmt(const CSTNode& node) {
+    Token continueToken = node[Token::Type::CONTINUETK];
+    auto* stmt          = ctx.Make<ContinueStmt>(continueToken);
+    stmt->setTargetScope(continuableScope.top());
+    return stmt;
+}
+
+// 'printf''('StringConst {','Exp}')'';'
+Stmt* CSTVisitor::visitPrintfStmt(const CSTNode& node) {
+    Token printfToken = node[Token::Type::PRINTFTK];
+    auto* printfRef   = ctx.Make<DeclRefExp>(printfToken);
+    auto* callExp     = ctx.Make<FuncCallExp>(printfRef);
+
+    Token strcon    = node[Token::Type::STRCON];
+    auto* strconExp = ctx.Make<StringLiteralExp>(strcon);
+    callExp->params_push_back(strconExp);
+
+    auto expRange = node.equal_range(CSTNode::Type::EXP);
+    for (const auto& exp : expRange) {
+        callExp->params_push_back(visitExp(exp));
+    }
+
+    return ctx.Make<ExpStmt>(callExp);
+}
+
+// 语句块 Block -> '{' { Decl | Stmt } '}'
+Block* CSTVisitor::visitBlock(const CSTNode& node) {
+    auto  it          = node.begin();
+    Token lbraceToken = std::get<Token>(*it);
+    auto* block       = ctx.Make<Block>(lbraceToken);
+
+    ++it;
+    for (; it != node.end(); ++it) {
+        if (const auto& itemNode = std::get<CstNodePtr>(*it)) {
+            switch (itemNode->type) {
+                case CSTNode::Type::DECL: {
+                    Token firstToken = *NOT_NULL(itemNode->firstToken());
+                    auto* declStmt   = ctx.Make<DeclStmt>(firstToken);
+                    for (auto& varDecl : visitVarDecl(*itemNode)) {
+                        declStmt->push_back(&varDecl);
+                    }
+                    block->push_back(declStmt);
+                    break;
+                }
+                case CSTNode::Type::STMT: {
+                    auto* stmt = visitStmt(*itemNode);
+                    if (stmt) block->push_back(stmt);
+                    break;
+                }
+                    DEFAULT_UNREACHABLE();
+            }
+        } else {
+            break;
+        }
+    }
+
+    return block;
+}
+
+// 常量声明
+// ConstDecl -> 'const' BType ConstDef { ',' ConstDef } ';'
+// 变量声明
+// VarDecl -> [ 'static' ] BType VarDef { ',' VarDef } ';'
+// 常量定义
+// ConstDef -> Ident [ '[' ConstExp ']' ] '=' ConstInitVal
+// 变量定义
+// VarDef -> Ident [ '[' ConstExp ']' ] [ '=' InitVal ]
+// 常量初值
+// ConstInitVal -> ConstExp | '{' [ ConstExp { ',' ConstExp } ] '}'
+// 变量初值
+// InitVal -> Exp | '{' [ Exp { ',' Exp } ] '}'
+CSTVisitor::VarDeclGenerator CSTVisitor::visitVarDecl(const CSTNode& node) {
+    if (node.type != CSTNode::Type::CONST_DECL &&
+        node.type != CSTNode::Type::VAR_DECL) {
+        UNEXPECTED_TYPE(node.type);
+    }
+
+    bool isConst  = (node.get(Token::Type::CONSTTK) != nullptr);
+    bool isStatic = (node.get(Token::Type::STATICTK) != nullptr);
+
+    Type* type = visitBType(node[CSTNode::Type::BTYPE]);
+
+    auto defRange = node.equal_range(isConst ? CSTNode::Type::CONST_DEF
+                                             : CSTNode::Type::VAR_DEF);
+    return {/*visitor=*/this, isConst, isStatic, type, defRange};
+    // VarDeclGenerator will call `CstVisitor::tansformVarDecl` for each
+    // `def` in `defRange`
+    //
+    // Equal to:
+    // for (auto def : defRange) {
+    //     co_await tansformVarDecl(def, isConst, isStatic, type);
+    // }
+}
+VarDecl* CSTVisitor::tansformVarDecl(const CSTNode& def, bool isConst,
+                                     bool isStatic, Type* type) {
+    Token ident  = def[Token::Type::IDENFR];
+    auto* varDef = ctx.Make<VarDecl>(type, ident);
+    if (isConst) varDef->setConst();
+    if (isStatic) varDef->setStatic();
+
+    if (const auto* constExp = def.get(CSTNode::Type::CONST_EXP)) {
+        Exp* index = visitExp(*constExp);
+        varDef->setArray(index);
+    }
+
+    if (const CSTNode* initValNode =
+            def.get(isConst ? CSTNode::Type::CONST_INIT_VAL
+                            : CSTNode::Type::INIT_VAL)) {
+        auto initRange = initValNode->equal_range(
+            isConst ? CSTNode::Type::CONST_EXP : CSTNode::Type::EXP);
+        for (const auto& init : initRange) {
+            varDef->init_push_back(visitExp(init));
+        }
+    }
+    RegistSymbol(ident, varDef);
+    return varDef;
+}
+
+// 函数定义
+// FuncDef -> FuncType Ident '(' [FuncFParams] ')' Block
+// 主函数定义
+// MainFuncDef -> 'int' 'main' '(' ')' Block
+// FuncType -> 'int' | 'void'
+// 函数形参表 FuncFParams -> FuncFParam { ',' FuncFParam }
+// 函数形参 FuncFParam -> BType Ident ['[' ']']
+FuncDecl* CSTVisitor::visitFuncDecl(const CSTNode& node) {
+    if (node.type != CSTNode::Type::MAIN_FUNC_DEF &&
+        node.type != CSTNode::Type::FUNC_DEF) {
+        UNEXPECTED_TYPE(node.type);
+    }
+
+    // Parse return type
+    Type* returnType;
+    if (node.type == CSTNode::Type::MAIN_FUNC_DEF) {
+        returnType = Type::getIntType();
+    } else if (node.type == CSTNode::Type::FUNC_DEF) {
+        const CSTNode& returnTypeNode = node[CSTNode::Type::FUNC_TYPE];
+        if (returnTypeNode.get(Token::Type::INTTK)) {
+            returnType = Type::getIntType();
+        } else if (returnTypeNode.get(Token::Type::CHARTK)) {
+            returnType = Type::getCharType();
+        } else if (returnTypeNode.get(Token::Type::VOIDTK)) {
+            returnType = Type::getVoidType();
+        } else {
+            UNREACHABLE();
+        }
+    }
+
+    // Parse identifier
+    Token identifier;
+    if (node.type == CSTNode::Type::MAIN_FUNC_DEF) {
+        identifier = node[Token::Type::IDENFR];
+    } else if (node.type == CSTNode::Type::FUNC_DEF) {
+        identifier = node[Token::Type::MAINTK];
+    }
+
+    auto* funcDecl = ctx.Make<FuncDecl>(returnType, identifier);
+    RegistSymbol(identifier, funcDecl);
+
+    EnterScope();
+
+    // Parse params
+    if (const auto* params = node.get(CSTNode::Type::FUNC_PARAMS)) {
+        for (const auto& param :
+             params->equal_range(CSTNode::Type::FUNC_PARAM)) {
+            Type* type      = visitBType(param[CSTNode::Type::BTYPE]);
+            Token ident     = param[Token::Type::IDENFR];
+            auto* paramDecl = ctx.Make<VarDecl>(type, ident);
+
+            if (param.get(Token::Type::LBRACK) != nullptr)
+                paramDecl->setPointer();
+
+            funcDecl->params_push_back(paramDecl);
+            RegistSymbol(ident, paramDecl);
+        }
+    }
+
+    // Parse block
+    Block* block = visitBlock(node[CSTNode::Type::BLOCK]);
+    funcDecl->setBlock(block);
+
+    PopScope();
+
+    return funcDecl;
+}
+
+// 编译单元 CompUnit -> { ConstDecl | VarDecl | FuncDef | MainFuncDef }
+CompUnit* CSTVisitor::visitCompUnit(const CSTNode& node) {
+    ASSERT_AST_TYPE(COMP_UNIT, node);
+
+    auto* compUnit = ctx.Make<CompUnit>(*node.firstToken());
+
+    DefineBuiltinDecl(compUnit);
+
+    for (const auto& child : node) {
+        const auto& ptr = std::get<CstNodePtr>(child);
+        switch (ptr->type) {
+            case CSTNode::Type::FUNC_DEF:
+            case CSTNode::Type::MAIN_FUNC_DEF:
+                compUnit->push_back(visitFuncDecl(*ptr));
+                break;
+            case CSTNode::Type::CONST_DECL:
+            case CSTNode::Type::VAR_DECL:
+                for (auto& varDecl : visitVarDecl(*ptr)) {
+                    compUnit->push_back(&varDecl);
+                }
+                break;
+            default:
+                UNEXPECTED_TYPE(ptr->type);
+        }
+    }
+
+    return compUnit;
+}
+
+void CSTVisitor::DefineBuiltinDecl(CompUnit* cu) {
+    // declare i32 @getint()          ; 读取一个整数
+    cu->push_back(BuildBuiltinFuncDecl("getint", Type::getIntType(), {}));
+    // declare i32 @getchar()
+    cu->push_back(BuildBuiltinFuncDecl("getchar", Type::getIntType(), {}));
+    // declare i32 @getarray(i32*)
+    cu->push_back(BuildBuiltinFuncDecl("getarray", Type::getIntType(),
+                                       {PointerType::get(Type::getIntType())}));
+    // declare void @putint(i32)      ; 输出一个整数
+    cu->push_back(BuildBuiltinFuncDecl("putint", Type::getVoidType(),
+                                       {Type::getIntType()}));
+    // declare void @putch(i32)       ; 输出一个字符
+    cu->push_back(BuildBuiltinFuncDecl("putch", Type::getVoidType(),
+                                       {Type::getIntType()}));
+    // declare void @putstr(i8*)       ; 输出字符串
+    cu->push_back(
+        BuildBuiltinFuncDecl("putstr", Type::getVoidType(),
+                             {PointerType::get(Type::getCharType())}));
+}
+
+FuncDecl* CSTVisitor::BuildBuiltinFuncDecl(
+    std::string_view funcName, Type* returnType,
+    std::initializer_list<Type*> paramsType) {
+    Token name{Token::Type::STRCON, funcName};
+    auto* fd = ctx.Make<FuncDecl>(returnType, name);
+    for (Type* ty : paramsType) {
+        auto* paramDecl = ctx.Make<VarDecl>(ty, Token{});
+        fd->params_push_back(paramDecl);
+    }
+    fd->EndParams();
+    symTab.try_add_symbol(funcName, fd);
+    return fd;
+}
+
+bool CSTVisitor::RegistSymbol(Token identifier, Decl* decl) {
+    if (symTab.exist_in_scope(identifier.content)) {
+        std::stringstream ss;
+        ss << "Redefinition of '" << identifier.content << '\'';
+        reportError(ErrorInfo::Type ::REDEFINED_IDENT, identifier, ss.str());
+        return false;
+    } else {
+        symTab.try_add_symbol(identifier.content, decl);
+        return true;
+    }
+}
+
+Decl* CSTVisitor::FindDecl(Token identifier) {
+    const auto* record = symTab.find(identifier.content);
+    if (record) return record->attr;
+
+    std::stringstream ss;
+    ss << "Use of undeclared identifier '" << identifier.content << '\'';
+    reportError(ErrorInfo::Type::UNDEFINED_IDENT, identifier, ss.str());
+    return nullptr;
+}

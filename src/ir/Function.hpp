@@ -7,6 +7,7 @@
 #include "ir/Value.hpp"
 #include "ir/ValueSymbolTable.hpp"
 #include "util/IntrusiveList.hpp"
+#include "util/iterator_range.hpp"
 
 namespace ir {
 class Argument final : public Value, public ValueNode<Argument, Function> {
@@ -35,9 +36,9 @@ class Function : public GlobalObject,
     Function(FunctionType* ty, LinkageTypes linkage, std::string name = "",
              unsigned addrSpace = 0);
 
-   public:
-    IntrusiveList<Argument> args;
+    IntrusiveList<Argument> argsLs;
 
+   public:
     ~Function() override;
     Function(const Function&)       = delete;
     void operator=(const Function&) = delete;
@@ -66,6 +67,20 @@ class Function : public GlobalObject,
 
     // Functions are definitions if they have a body.
     bool isDeclaration() const override { return empty(); }
+
+    using arg_iterator       = decltype(argsLs)::iterator;
+    using const_arg_iterator = decltype(argsLs)::const_iterator;
+    using arg_range          = iterator_range<arg_iterator>;
+    using const_arg_range    = iterator_range<const_arg_iterator>;
+
+    // clang-format off
+    arg_iterator       arg_begin()       { return argsLs.begin(); }
+    const_arg_iterator arg_begin() const { return argsLs.begin(); }
+    arg_iterator       arg_end()         { return argsLs.end(); }
+    const_arg_iterator arg_end()   const { return argsLs.end(); }
+    arg_range          args()            { return {arg_begin(), arg_end()}; }
+    const_arg_range    args()      const { return {arg_begin(), arg_end()}; }
+    // clang-format on
 
    private:
     void buildArguments();

@@ -11,20 +11,20 @@ Function::Function(FunctionType* ty, LinkageTypes linkage, std::string name,
                    unsigned addrSpace)
     : GlobalObject(ty, 0, linkage, std::move(name), addrSpace),
       IntrusiveList<BasicBlock>(*this),
-      args(*this) {
+      argsLs(*this) {
     buildArguments();
 }
 Function::~Function() {
-    // 手动调用 IntrusiveList 的析构，保证此时 symbolTable 有效
+    // 在 symbolTable 有效时先析构 IntrusiveList
     this->clear();
-    args.clear();
+    argsLs.clear();
 }
 
 void Function::buildArguments() {
     FunctionType* funcTy = getFunctionType();
     for (size_t i = 0; i < funcTy->getNumParams(); i++) {
         Type* argTy = funcTy->getParamType(i);
-        args.push_back(new Argument{argTy, static_cast<unsigned>(i)});
+        argsLs.push_back(new Argument{argTy, static_cast<unsigned>(i)});
     }
 }
 

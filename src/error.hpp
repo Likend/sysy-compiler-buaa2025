@@ -6,19 +6,26 @@
 
 struct ErrorInfo {
     enum class Type : char {
-        ERROR_TOKEN                = 'a',
-        REDEFINED_IDENT            = 'b',
-        UNDEFINED_IDENT            = 'c',
-        FUNC_ARG_COUNT_MISMATCH    = 'd',
-        FUNC_ARG_TYPE_MISMATCH     = 'e',
-        RETURN_MISMATCH            = 'f',
-        MISSING_RETURN             = 'g',
-        CONST_ASSIGNMENT           = 'h',
-        MISSING_SEMICOLON          = 'i',
-        MISSING_RPAREN             = 'j',
-        MISSING_RBRACKET           = 'k',
-        PRINTF_FORMAT_MISMATCH     = 'l',
-        BREAK_CONTINUE_OUT_OF_LOOP = 'm'
+        ERROR_TOKEN                     = 'a',
+        REDEFINED_IDENT                 = 'b',
+        UNDEFINED_IDENT                 = 'c',
+        FUNC_ARG_COUNT_MISMATCH         = 'd',
+        FUNC_ARG_TYPE_MISMATCH          = 'e',
+        RETURN_MISMATCH                 = 'f',
+        MISSING_RETURN                  = 'g',
+        CONST_ASSIGNMENT                = 'h',
+        MISSING_SEMICOLON               = 'i',
+        MISSING_RPAREN                  = 'j',
+        MISSING_RBRACKET                = 'k',
+        PRINTF_FORMAT_MISMATCH          = 'l',
+        BREAK_CONTINUE_OUT_OF_LOOP      = 'm',
+        INVALID_LVALUE_EVAL             = 'A',
+        TYPECHECK_CALL_NOT_A_FUNCTION   = 'B',
+        TYPECHECK_SUBSCRIPT_VALUE       = 'C',
+        TYPECHECK_SUBSCRIPT_NOT_INTEGER = 'D',
+        TYPECHECK_INVALID_OPERANDS,
+        TYPECHECK_UNARY_EXPR
+
     };
     Type        type;
     Token       token;
@@ -27,9 +34,7 @@ struct ErrorInfo {
 
 extern std::vector<ErrorInfo> error_infos;
 
-static inline void reportError(ErrorInfo::Type error_type, const Token& token,
-                               std::string msg) {
-    error_infos.push_back(ErrorInfo{error_type, token, std::move(msg)});
-}
+void reportError(ErrorInfo::Type error_type, const Token& token,
+                 std::string msg);
 
-static inline bool has_error() { return error_infos.size() != 0; }
+bool has_error();

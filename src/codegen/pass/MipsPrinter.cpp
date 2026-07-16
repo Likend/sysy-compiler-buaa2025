@@ -181,7 +181,6 @@ void MipsPrinterPass::printGlobalVariable(ir::GlobalVariable& gv) {
         printEscapedString(cs->getAsString(), os);
         os << '"';
     } else if (auto* ca = dynamic_cast<ir::ConstantArray*>(initializer)) {
-        Delimeter dlie(", ");
         for (auto& op : ca->operands()) {
             os << ".word ";
             auto* i = dynamic_cast<ir::ConstantInt*>(op.get());

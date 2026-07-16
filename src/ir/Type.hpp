@@ -1,5 +1,4 @@
 #pragma once
-
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -131,8 +130,7 @@ class PointerType : public Type {
 
     unsigned getAddrSpace() const { return subclassData; }
 
-    static PointerType* get(LLVMContext& c,
-                            unsigned     addrSpace);  // addrSpace is unused
+    static PointerType* get(LLVMContext& c, unsigned addrSpace = 0);
 };
 }  // namespace ir
 

@@ -290,7 +290,7 @@ class Printer {
 
         os << '(';
         Delimeter deli(", ");
-        for (const Argument& arg : f->args) {
+        for (const Argument& arg : f->args()) {
             os << deli();
             printArgument(&arg, f->isDeclaration());
         }

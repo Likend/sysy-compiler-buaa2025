@@ -59,7 +59,7 @@ bool IRTranslator::runOnMachineFunction(MachineFunction& mf) {
 
     // get arguments
     MachineBasicBlock* entry = bbMap.at(&*function.begin());
-    for (const ir::Argument& arg : function.args) {
+    for (const ir::Argument& arg : function.args()) {
         Register vreg = getOrCreateVReg(&arg);
         entry->emplace_back(DESC_GET_CUR_ARG, RegisterOpKind{vreg},
                             ImmediateOpKind{arg.getArgNo()});

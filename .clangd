@@ -3,3 +3,6 @@ Index:
 
 CompileFlags:
   Add: [-xc++, -Wall, -std=c++17]
+
+Documentation:
+  CommentFormat: Doxygen

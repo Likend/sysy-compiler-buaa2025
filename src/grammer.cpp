@@ -2,7 +2,6 @@
 
 #include <cstdint>
 #include <memory>
-#include <optional>
 #include <ostream>
 #include <type_traits>
 #include <utility>
@@ -15,101 +14,111 @@
 #include "util/assert.hpp"
 #include "util/lambda_overload.hpp"
 
-[[nodiscard]] std::string_view astnode_type_name(ASTNode::Type type) {
+const Token* CSTNode::firstToken() const {
+    if (empty()) return nullptr;
+
+    auto visitor =
+        overloaded{[](const Token& token) { return &token; },
+                   [](const CstNodePtr& node) { return node->firstToken(); }};
+
+    return std::visit(visitor, *begin());
+}
+
+[[nodiscard]] std::string_view CSTNode_type_name(CSTNode::Type type) {
     switch (type) {
-        case ASTNode::Type::COMP_UNIT:
+        case CSTNode::Type::COMP_UNIT:
             return "CompUnit";
-        case ASTNode::Type::DECL:
+        case CSTNode::Type::DECL:
             return "Decl";
-        case ASTNode::Type::CONST_DECL:
+        case CSTNode::Type::CONST_DECL:
             return "ConstDecl";
-        case ASTNode::Type::CONST_DEF:
+        case CSTNode::Type::CONST_DEF:
             return "ConstDef";
-        case ASTNode::Type::CONST_INIT_VAL:
+        case CSTNode::Type::CONST_INIT_VAL:
             return "ConstInitVal";
-        case ASTNode::Type::VAR_DECL:
+        case CSTNode::Type::VAR_DECL:
             return "VarDecl";
-        case ASTNode::Type::VAR_DEF:
+        case CSTNode::Type::VAR_DEF:
             return "VarDef";
-        case ASTNode::Type::INIT_VAL:
+        case CSTNode::Type::INIT_VAL:
             return "InitVal";
-        case ASTNode::Type::FUNC_DEF:
+        case CSTNode::Type::FUNC_DEF:
             return "FuncDef";
-        case ASTNode::Type::MAIN_FUNC_DEF:
+        case CSTNode::Type::MAIN_FUNC_DEF:
             return "MainFuncDef";
-        case ASTNode::Type::FUNC_TYPE:
+        case CSTNode::Type::FUNC_TYPE:
             return "FuncType";
-        case ASTNode::Type::FUNC_PARAMS:
+        case CSTNode::Type::FUNC_PARAMS:
             return "FuncFParams";
-        case ASTNode::Type::FUNC_PARAM:
+        case CSTNode::Type::FUNC_PARAM:
             return "FuncFParam";
-        case ASTNode::Type::BLOCK:
+        case CSTNode::Type::BLOCK:
             return "Block";
-        case ASTNode::Type::STMT:
+        case CSTNode::Type::STMT:
             return "Stmt";
-        case ASTNode::Type::FOR_STMT:
-            return "ForStmt";
-        case ASTNode::Type::EXP:
+        // case CSTNode::Type::FOR_STMT:
+        //     return "ForStmt";
+        case CSTNode::Type::EXP:
             return "Exp";
-        case ASTNode::Type::COND:
+        case CSTNode::Type::COND:
             return "Cond";
-        case ASTNode::Type::L_VAL:
+        case CSTNode::Type::L_VAL:
             return "LVal";
-        case ASTNode::Type::PRIMARY_EXP:
+        case CSTNode::Type::PRIMARY_EXP:
             return "PrimaryExp";
-        case ASTNode::Type::NUMBER:
+        case CSTNode::Type::NUMBER:
             return "Number";
-        case ASTNode::Type::UNARY_EXP:
+        case CSTNode::Type::UNARY_EXP:
             return "UnaryExp";
-        case ASTNode::Type::UNARY_OP:
+        case CSTNode::Type::UNARY_OP:
             return "UnaryOp";
-        case ASTNode::Type::FUNC_RPARAMS:
+        case CSTNode::Type::FUNC_RPARAMS:
             return "FuncRParams";
-        case ASTNode::Type::MUL_EXP:
+        case CSTNode::Type::MUL_EXP:
             return "MulExp";
-        case ASTNode::Type::ADD_EXP:
+        case CSTNode::Type::ADD_EXP:
             return "AddExp";
-        case ASTNode::Type::REL_EXP:
+        case CSTNode::Type::REL_EXP:
             return "RelExp";
-        case ASTNode::Type::EQ_EXP:
+        case CSTNode::Type::EQ_EXP:
             return "EqExp";
-        case ASTNode::Type::LAND_EXP:
+        case CSTNode::Type::LAND_EXP:
             return "LAndExp";
-        case ASTNode::Type::LOR_EXP:
+        case CSTNode::Type::LOR_EXP:
             return "LOrExp";
-        case ASTNode::Type::CONST_EXP:
+        case CSTNode::Type::CONST_EXP:
             return "ConstExp";
-        case ASTNode::Type::BTYPE:
+        case CSTNode::Type::BTYPE:
             return "BType";
-        case ASTNode::Type::CASE_STMT:
+        case CSTNode::Type::CASE_STMT:
             return "CaseStmt";
     }
     UNREACHABLE();
 }
 
-std::ostream& operator<<(std::ostream& os, ASTNode::Type type) {
-    os << astnode_type_name(type);
+std::ostream& operator<<(std::ostream& os, CSTNode::Type type) {
+    os << CSTNode_type_name(type);
     return os;
 }
 
-std::ostream& operator<<(std::ostream& os, const ASTNode& node) {
+std::ostream& operator<<(std::ostream& os, const CSTNode& node) {
     auto visitor = overloaded{
         [&os](const Token& token) {
             os << token.type << ' ' << token.content << std::endl;
         },
-        [&os](const std::unique_ptr<ASTNode>& ast_node) { os << *ast_node; }};
+        [&os](const std::unique_ptr<CSTNode>& ast_node) { os << *ast_node; }};
 
 #ifdef NDEBUG
     switch (node.type) {
         // binary operations
-        case ASTNode::Type::MUL_EXP:
-        case ASTNode::Type::ADD_EXP:
-        case ASTNode::Type::REL_EXP:
-        case ASTNode::Type::EQ_EXP:
-        case ASTNode::Type::LAND_EXP:
-        case ASTNode::Type::LOR_EXP: {
+        case CSTNode::Type::MUL_EXP:
+        case CSTNode::Type::ADD_EXP:
+        case CSTNode::Type::REL_EXP:
+        case CSTNode::Type::EQ_EXP:
+        case CSTNode::Type::LAND_EXP:
+        case CSTNode::Type::LOR_EXP: {
             bool odd_flag = true;
-            for (const auto& i : node.children) {
+            for (const auto& i : node) {
                 std::visit(visitor, i);
                 if (odd_flag) os << '<' << node.type << '>' << std::endl;
 
@@ -118,7 +127,7 @@ std::ostream& operator<<(std::ostream& os, const ASTNode& node) {
             break;
         }
         default:
-            for (const auto& i : node.children) {
+            for (const auto& i : node) {
                 std::visit(visitor, i);
             }
             os << '<' << node.type << '>' << std::endl;
@@ -128,7 +137,7 @@ std::ostream& operator<<(std::ostream& os, const ASTNode& node) {
     static uint32_t ident = 0;
     os << '<' << node.type << '>' << std::endl;
     ident++;
-    for (const auto& i : node.children) {
+    for (const auto& i : node) {
         for (size_t i = 0; i < ident; i++) {
             os << '\t';
         }
@@ -139,8 +148,9 @@ std::ostream& operator<<(std::ostream& os, const ASTNode& node) {
 #endif
 }
 
-using Element = ASTNode::Element;
-using Map     = ASTNode::Map;
+using CstNodePtr = std::unique_ptr<CSTNode>;
+using Element    = std::variant<CstNodePtr, Token>;
+using Map        = CSTNode;
 
 struct ParserContext {
     Lexer::iterator& it;
@@ -177,7 +187,7 @@ struct ParserContext {
     }
 };
 
-template <ASTNode::Type type>
+template <CSTNode::Type type>
 struct ParseNode {};
 
 template <Token::Type type>
@@ -273,11 +283,11 @@ struct Several {
     }
 };
 
-template <ASTNode::Type type, typename Parser>
+template <CSTNode::Type type, typename Parser>
 struct Define {
     bool operator()(ParserContext bundle) {
-        auto ast_node = std::make_unique<ASTNode>(type);
-        bool res      = Parser{}(bundle.update_container(ast_node->children));
+        auto ast_node = std::make_unique<CSTNode>(type);
+        bool res      = Parser{}(bundle.update_container(*ast_node));
         if (res) {
             bundle.container.insert(std::move(ast_node));
         }
@@ -287,13 +297,13 @@ struct Define {
 
 #define DEFINE(type, definition)          \
     template <>                           \
-    struct ParseNode<ASTNode::Type::type> \
-        : Define<ASTNode::Type::type, definition> {}
+    struct ParseNode<CSTNode::Type::type> \
+        : Define<CSTNode::Type::type, definition> {}
 
 // NOLINTBEGIN(bugprone-macro-parentheses)
 #define ASSIGN(type, definition) \
     template <>                  \
-    struct ParseNode<ASTNode::Type::type> : definition {}
+    struct ParseNode<CSTNode::Type::type> : definition {}
 // NOLINTEND(bugprone-macro-parentheses)
 
 #define OR(...) Or<__VA_ARGS__>
@@ -303,9 +313,9 @@ struct Define {
 #define t(type) ParseToken<Token::Type::type>
 #define tr(type, err) \
     ParseTokenRequired<Token::Type::type, ErrorInfo::Type::err>
-#define n(type) ParseNode<ASTNode::Type::type>
+#define n(type) ParseNode<CSTNode::Type::type>
 
-DEFINE(COMP_UNIT, SEVERAL(OR(n(FUNC_DEF), n(MAIN_FUNC_DEF), n(DECL))));
+ASSIGN(COMP_UNIT, SEVERAL(OR(n(FUNC_DEF), n(MAIN_FUNC_DEF), n(DECL))));
 ASSIGN(DECL, OR(n(CONST_DECL), n(VAR_DECL)));
 DEFINE(CONST_DECL, CONCAT(t(CONSTTK), n(BTYPE), n(CONST_DEF),
                           SEVERAL(CONCAT(t(COMMA), n(CONST_DEF))),
@@ -371,9 +381,9 @@ DEFINE(STMT,
                  tr(SEMICN, MISSING_SEMICOLON))));  // printf
 DEFINE(CASE_STMT, OR(CONCAT(t(CASETK), n(NUMBER), t(COLON), SEVERAL(n(STMT))),
                      CONCAT(t(DEFAULTTK), t(COLON), SEVERAL(n(STMT)))));
-DEFINE(FOR_STMT,
-       CONCAT(n(L_VAL), t(ASSIGN), n(EXP),
-              SEVERAL(CONCAT(t(COMMA), n(L_VAL), t(ASSIGN), n(EXP)))));
+// DEFINE(FOR_STMT,
+//        CONCAT(n(L_VAL), t(ASSIGN), n(EXP),
+//               SEVERAL(CONCAT(t(COMMA), n(L_VAL), t(ASSIGN), n(EXP)))));
 DEFINE(EXP, n(ADD_EXP));
 DEFINE(CONST_EXP, n(ADD_EXP));
 DEFINE(COND, n(LOR_EXP));
@@ -392,7 +402,7 @@ DEFINE(UNARY_EXP, OR(CONCAT(t(IDENFR), t(LPARENT), OPTIONAL(n(FUNC_RPARAMS)),
 DEFINE(UNARY_OP, OR(t(PLUS), t(MINU), t(NOT)));
 DEFINE(FUNC_RPARAMS, CONCAT(n(EXP), SEVERAL(CONCAT(t(COMMA), n(EXP)))));
 
-template <ASTNode::Type type, typename UpperParser, typename... OpParser>
+template <CSTNode::Type type, typename UpperParser, typename... OpParser>
 struct ParseBinExp {
     // A -> B | A op B
     bool operator()(ParserContext bundle) {
@@ -418,7 +428,7 @@ struct ParseBinExp {
 };
 
 #define BINEXP(type, upper_parser, ...) \
-    ParseBinExp<ASTNode::Type::type, upper_parser, __VA_ARGS__>
+    ParseBinExp<CSTNode::Type::type, upper_parser, __VA_ARGS__>
 
 DEFINE(MUL_EXP, BINEXP(MUL_EXP, n(UNARY_EXP), t(MULT), t(DIV), t(MOD)));
 DEFINE(ADD_EXP, BINEXP(ADD_EXP, n(MUL_EXP), t(PLUS), t(MINU)));
@@ -427,11 +437,11 @@ DEFINE(EQ_EXP, BINEXP(EQ_EXP, n(REL_EXP), t(EQL), t(NEQ)));
 DEFINE(LAND_EXP, BINEXP(LAND_EXP, n(EQ_EXP), t(AND)));
 DEFINE(LOR_EXP, BINEXP(LOR_EXP, n(LAND_EXP), t(OR)));
 
-std::optional<Map> parse_grammer(Lexer::iterator& it) {
-    Map   ret;
+std::unique_ptr<CSTNode> parse_grammer(Lexer::iterator& it) {
+    auto  compUnit = std::make_unique<CSTNode>(CSTNode::Type::COMP_UNIT);
     Token none;
-    bool  result = ParseNode<ASTNode::Type::COMP_UNIT>{}(
-        ParserContext{it, ret, none, false});
-    if (!result) return std::nullopt;
-    return ret;
+    bool  result = ParseNode<CSTNode::Type::COMP_UNIT>{}(
+        ParserContext{it, *compUnit, none, false});
+    if (!result) return {};
+    return compUnit;
 }
