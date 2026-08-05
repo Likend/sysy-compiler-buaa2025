@@ -8,6 +8,7 @@
 
 #include "util/scope_hash_set.hpp"
 
+namespace sysy {
 template <typename SymbolAttr>
 class SymbolTable {
    public:
@@ -101,3 +102,4 @@ class SymbolTable {
     using ScopeMarker = typename ScopeHashSet<Record, Hash, Pred>::ScopeMarker;
     std::stack<ScopeMarker> scope_boundaries;
 };
+}  // namespace sysy

@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-#include "ast_node.hpp"
+#include "ASTNode.hpp"
 #include "ExprEvaluator.hpp"
 #include "ir/BasicBlock.hpp"
 #include "ir/Constants.hpp"
@@ -13,7 +13,7 @@
 #include "ir/LLVMContext.hpp"
 #include "ir/Module.hpp"
 #include "ir/Type.hpp"
-#include "type.hpp"
+#include "Type.hpp"
 
 using namespace std::string_literals;
 using namespace sysy;

@@ -1,17 +1,22 @@
-#include "cst_visitor.hpp"
+#include "CSTVisitor.hpp"
 
 #include <memory>
 #include <sstream>
+#include <stack>
 #include <string_view>
 #include <variant>
 
-#include "ast_node.hpp"
-#include "error.hpp"
-#include "grammer.hpp"
-#include "token.hpp"
-#include "type.hpp"
+#include "ASTContext.hpp"
+#include "ASTNode.hpp"
+#include "Error.hpp"
+#include "Grammer.hpp"
+#include "SymbolTable.hpp"
+#include "Token.hpp"
+#include "Type.hpp"
 #include "util/assert.hpp"
 #include "util/lambda_overload.hpp"
+
+using namespace sysy;
 
 #define UNEXPECTED_TYPE(type) \
     assert_throw(ANNOTATE_LOCATION, "Unexpected type:", (type));
@@ -34,14 +39,103 @@
         }                                                             \
     } while (0)
 
+namespace {
+class CSTVisitWorker {
+   public:
+    CSTVisitWorker(ASTContext& astContext) : ctx(astContext) {};
+
+    CSTVisitWorker(const CSTVisitWorker&)            = delete;
+    CSTVisitWorker& operator=(const CSTVisitWorker&) = delete;
+
+    CompUnit* operator()(const CSTNode& node) { return visitCompUnit(node); }
+
+   private:
+    struct VarDeclGenerator {
+        CSTVisitWorker* visitor;
+        bool            isConst, isStatic;
+        Type*           type;
+
+        using DefRange = CSTNode::CSTNodeEqualRange;
+        DefRange defRange;
+
+        struct iterator
+            : iterator_transform<iterator, DefRange::iterator, VarDecl> {
+            iterator(VarDeclGenerator* gen, DefRange::iterator base_iter)
+                : iterator_transform(base_iter), g(gen) {}
+            VarDecl& transform(const CSTNode& def) {
+                return *g->visitor->tansformVarDecl(def, g->isConst,
+                                                    g->isStatic, g->type);
+            }
+            VarDeclGenerator* g;
+        };
+
+        iterator begin() { return {this, defRange.begin()}; }
+        iterator end() { return {this, defRange.end()}; }
+    };
+    VarDecl* tansformVarDecl(const CSTNode& def, bool isConst, bool isStatic,
+                             Type* type);  // used in VarDeclGenerator
+
+    CompUnit*        visitCompUnit(const CSTNode&);
+    FuncDecl*        visitFuncDecl(const CSTNode&);
+    VarDeclGenerator visitVarDecl(const CSTNode&);
+    Block*           visitBlock(const CSTNode&);
+    Stmt*            visitStmt(const CSTNode&);
+    Stmt*            visitAssignStmt(const CSTNode&);
+    Stmt*            visitExpStmt(const CSTNode&);
+    Stmt*            visitBlockStmt(const CSTNode&);
+    Stmt*            visitIfStmt(const CSTNode&);
+    Stmt*            visitWhileStmt(const CSTNode&);
+    Stmt*            visitSwitchStmt(const CSTNode&);
+    Stmt*            visitReturnStmt(const CSTNode&);
+    Stmt*            visitBreakStmt(const CSTNode&);
+    Stmt*            visitContinueStmt(const CSTNode&);
+    Stmt*            visitPrintfStmt(const CSTNode&);
+    CaseBranch*      visitCaseBranch(const CSTNode&);
+    Exp*             visitExp(const CSTNode&);
+    Exp*             visitCond(const CSTNode&);
+    Exp*             visitLVal(const CSTNode&);
+    Exp*             visitPrimaryExp(const CSTNode&);
+    Exp*             visitUnaryExp(const CSTNode&);
+    Exp*             visitMulExp(const CSTNode&);
+    Exp*             visitAddExp(const CSTNode&);
+    Exp*             visitRelExp(const CSTNode&);
+    Exp*             visitEqExp(const CSTNode&);
+    Exp*             visitLandExp(const CSTNode&);
+    Exp*             visitLorExp(const CSTNode&);
+    Token            visitNumber(const CSTNode&);
+    Type*            visitBType(const CSTNode&);
+
+    // Helper function
+    Exp* visitBinExp(
+        const CSTNode&,
+        Exp* (CSTVisitWorker::*visitParentCallback)(const CSTNode&));
+
+    void      DefineBuiltinDecl(CompUnit*);
+    FuncDecl* BuildBuiltinFuncDecl(std::string_view funcName, Type* returnType,
+                                   std::initializer_list<Type*> paramsType);
+
+    bool  RegistSymbol(Token identifier, Decl* decl);
+    Decl* FindDecl(Token identifier);
+    void  EnterScope() { symTab.push_scope(); }
+    void  PopScope() { symTab.pop_scope(); }
+
+   private:
+    ASTContext&        ctx;
+    SymbolTable<Decl*> symTab;
+
+    std::stack<Stmt*> breakableScope;
+    std::stack<Stmt*> continuableScope;
+};
+}  // namespace
+
 using CstNodePtr = std::unique_ptr<CSTNode>;
 
-Token CSTVisitor::visitNumber(const CSTNode& node) {
+Token CSTVisitWorker::visitNumber(const CSTNode& node) {
     ASSERT_AST_TYPE(NUMBER, node);
     return node[Token::Type::INTCON];
 }
 
-Type* CSTVisitor::visitBType(const CSTNode& node) {
+Type* CSTVisitWorker::visitBType(const CSTNode& node) {
     ASSERT_AST_TYPE(BTYPE, node);
     if (node.get(Token::Type::INTTK)) {
         return Type::getIntType();
@@ -54,7 +148,7 @@ Type* CSTVisitor::visitBType(const CSTNode& node) {
 
 // 基本表达式
 // PrimaryExp -> '(' Exp ')' | LVal | Number
-Exp* CSTVisitor::visitPrimaryExp(const CSTNode& node) {
+Exp* CSTVisitWorker::visitPrimaryExp(const CSTNode& node) {
     ASSERT_AST_TYPE(PRIMARY_EXP, node);
     if (const CSTNode* exp = node.get(CSTNode::Type::EXP)) {
         return visitExp(*exp);
@@ -74,7 +168,7 @@ Exp* CSTVisitor::visitPrimaryExp(const CSTNode& node) {
 // UnaryExp -> PrimaryExp | Ident '(' [FuncRParams] ')' | UnaryOp UnaryExp
 // FuncRParams -> Exp { ',' Exp }
 // UnaryOp -> '+' | '−' | '!'
-Exp* CSTVisitor::visitUnaryExp(const CSTNode& node) {
+Exp* CSTVisitWorker::visitUnaryExp(const CSTNode& node) {
     ASSERT_AST_TYPE(UNARY_EXP, node);
     if (const CSTNode* primaryExp = node.get(CSTNode::Type::PRIMARY_EXP)) {
         return visitPrimaryExp(*primaryExp);
@@ -102,7 +196,7 @@ Exp* CSTVisitor::visitUnaryExp(const CSTNode& node) {
 
 // 左值表达式
 // LVal -> Ident ['[' Exp ']']
-Exp* CSTVisitor::visitLVal(const CSTNode& node) {
+Exp* CSTVisitWorker::visitLVal(const CSTNode& node) {
     ASSERT_AST_TYPE(L_VAL, node);
 
     Token ident   = node[Token::Type::IDENFR];
@@ -122,9 +216,9 @@ Exp* CSTVisitor::visitLVal(const CSTNode& node) {
     return e;
 }
 
-Exp* CSTVisitor::visitBinExp(
+Exp* CSTVisitWorker::visitBinExp(
     const CSTNode& node,
-    Exp* (CSTVisitor::*visitParentCallback)(const CSTNode&)) {
+    Exp* (CSTVisitWorker::*visitParentCallback)(const CSTNode&)) {
     auto it = node.begin();
 
     const auto& child = std::get<CstNodePtr>(*it);
@@ -143,37 +237,37 @@ Exp* CSTVisitor::visitBinExp(
     return exp;
 }
 
-Exp* CSTVisitor::visitMulExp(const CSTNode& node) {
+Exp* CSTVisitWorker::visitMulExp(const CSTNode& node) {
     ASSERT_AST_TYPE(MUL_EXP, node);
-    return visitBinExp(node, &CSTVisitor::visitUnaryExp);
+    return visitBinExp(node, &CSTVisitWorker::visitUnaryExp);
 }
 
-Exp* CSTVisitor::visitAddExp(const CSTNode& node) {
+Exp* CSTVisitWorker::visitAddExp(const CSTNode& node) {
     ASSERT_AST_TYPE(ADD_EXP, node);
-    return visitBinExp(node, &CSTVisitor::visitMulExp);
+    return visitBinExp(node, &CSTVisitWorker::visitMulExp);
 }
 
-Exp* CSTVisitor::visitRelExp(const CSTNode& node) {
+Exp* CSTVisitWorker::visitRelExp(const CSTNode& node) {
     ASSERT_AST_TYPE(REL_EXP, node);
-    return visitBinExp(node, &CSTVisitor::visitAddExp);
+    return visitBinExp(node, &CSTVisitWorker::visitAddExp);
 }
 
-Exp* CSTVisitor::visitEqExp(const CSTNode& node) {
+Exp* CSTVisitWorker::visitEqExp(const CSTNode& node) {
     ASSERT_AST_TYPE(EQ_EXP, node);
-    return visitBinExp(node, &CSTVisitor::visitRelExp);
+    return visitBinExp(node, &CSTVisitWorker::visitRelExp);
 }
 
-Exp* CSTVisitor::visitLandExp(const CSTNode& node) {
+Exp* CSTVisitWorker::visitLandExp(const CSTNode& node) {
     ASSERT_AST_TYPE(LAND_EXP, node);
-    return visitBinExp(node, &CSTVisitor::visitEqExp);
+    return visitBinExp(node, &CSTVisitWorker::visitEqExp);
 }
 
-Exp* CSTVisitor::visitLorExp(const CSTNode& node) {
+Exp* CSTVisitWorker::visitLorExp(const CSTNode& node) {
     ASSERT_AST_TYPE(LOR_EXP, node);
-    return visitBinExp(node, &CSTVisitor::visitLandExp);
+    return visitBinExp(node, &CSTVisitWorker::visitLandExp);
 }
 
-Exp* CSTVisitor::visitExp(const CSTNode& node) {
+Exp* CSTVisitWorker::visitExp(const CSTNode& node) {
     if (node.type != CSTNode::Type::EXP &&
         node.type != CSTNode::Type::CONST_EXP) {
         UNEXPECTED_TYPE(node.type);
@@ -183,7 +277,7 @@ Exp* CSTVisitor::visitExp(const CSTNode& node) {
     return visitAddExp(addExp);
 }
 
-Exp* CSTVisitor::visitCond(const CSTNode& node) {
+Exp* CSTVisitWorker::visitCond(const CSTNode& node) {
     ASSERT_AST_TYPE(COND, node);
     const CSTNode& lorExp = node[CSTNode::Type::LOR_EXP];
     return visitLorExp(lorExp);
@@ -199,7 +293,7 @@ Exp* CSTVisitor::visitCond(const CSTNode& node) {
 //             | 'continue' ';'
 //             | 'return' [Exp] ';'
 //             | 'printf''('StringConst {','Exp}')'';'
-Stmt* CSTVisitor::visitStmt(const CSTNode& node) {
+Stmt* CSTVisitWorker::visitStmt(const CSTNode& node) {
     ASSERT_AST_TYPE(STMT, node);
 
     auto invokeNodeChild = [&](const CstNodePtr& firstNode) -> Stmt* {
@@ -242,7 +336,7 @@ Stmt* CSTVisitor::visitStmt(const CSTNode& node) {
                       *node.begin());
 }
 
-Stmt* CSTVisitor::visitAssignStmt(const CSTNode& node) {
+Stmt* CSTVisitWorker::visitAssignStmt(const CSTNode& node) {
     Token          assignToken = node[Token::Type::ASSIGN];
     const auto&    lvalNode    = std::get<CstNodePtr>(*node.begin());
     const CSTNode& expNode     = node[CSTNode::Type::EXP];
@@ -252,12 +346,12 @@ Stmt* CSTVisitor::visitAssignStmt(const CSTNode& node) {
     return ctx.Make<ExpStmt>(assignExp);
 }
 
-Stmt* CSTVisitor::visitExpStmt(const CSTNode& node) {
+Stmt* CSTVisitWorker::visitExpStmt(const CSTNode& node) {
     const auto& expNode = std::get<CstNodePtr>(*node.begin());
     return ctx.Make<ExpStmt>(visitExp(*expNode));
 }
 
-Stmt* CSTVisitor::visitBlockStmt(const CSTNode& node) {
+Stmt* CSTVisitWorker::visitBlockStmt(const CSTNode& node) {
     EnterScope();
     const auto& blockNode = std::get<CstNodePtr>(*node.begin());
     Block*      block     = visitBlock(*blockNode);
@@ -266,7 +360,7 @@ Stmt* CSTVisitor::visitBlockStmt(const CSTNode& node) {
 }
 
 // 'if' '(' Cond ')' Stmt [ 'else' Stmt ]
-Stmt* CSTVisitor::visitIfStmt(const CSTNode& node) {
+Stmt* CSTVisitWorker::visitIfStmt(const CSTNode& node) {
     Token ifToken = node[Token::Type::IFTK];
 
     const CSTNode& condNode = node[CSTNode::Type::COND];
@@ -288,7 +382,7 @@ Stmt* CSTVisitor::visitIfStmt(const CSTNode& node) {
 }
 
 // 'while' '(' Cond ')' Stmt
-Stmt* CSTVisitor::visitWhileStmt(const CSTNode& node) {
+Stmt* CSTVisitWorker::visitWhileStmt(const CSTNode& node) {
     Token whileToken = node[Token::Type::WHILETK];
 
     const CSTNode& condNode = node[CSTNode::Type::COND];
@@ -308,7 +402,7 @@ Stmt* CSTVisitor::visitWhileStmt(const CSTNode& node) {
 }
 
 // 'switch' '(' Exp ')' '{' { CaseStmt } '}'
-Stmt* CSTVisitor::visitSwitchStmt(const CSTNode& node) {
+Stmt* CSTVisitWorker::visitSwitchStmt(const CSTNode& node) {
     Token switchToken = node[Token::Type::SWITCHTK];
 
     const CSTNode& exprNode   = node[CSTNode::Type::EXP];
@@ -325,7 +419,7 @@ Stmt* CSTVisitor::visitSwitchStmt(const CSTNode& node) {
 }
 
 //  CaseStmt -> 'case' Number ':' { Stmt } | 'default' ':' { Stmt }
-CaseBranch* CSTVisitor::visitCaseBranch(const CSTNode& node) {
+CaseBranch* CSTVisitWorker::visitCaseBranch(const CSTNode& node) {
     const auto& tagToken = std::get<Token>(*node.begin());
     if (tagToken.type != Token::Type::CASETK &&
         tagToken.type != Token::Type::DEFAULTTK) {
@@ -349,7 +443,7 @@ CaseBranch* CSTVisitor::visitCaseBranch(const CSTNode& node) {
 }
 
 // 'return' [Exp] ';'
-Stmt* CSTVisitor::visitReturnStmt(const CSTNode& node) {
+Stmt* CSTVisitWorker::visitReturnStmt(const CSTNode& node) {
     Token returnToken = node[Token::Type::RETURNTK];
 
     Exp* exp = nullptr;
@@ -360,7 +454,7 @@ Stmt* CSTVisitor::visitReturnStmt(const CSTNode& node) {
 }
 
 // 'break' ';'
-Stmt* CSTVisitor::visitBreakStmt(const CSTNode& node) {
+Stmt* CSTVisitWorker::visitBreakStmt(const CSTNode& node) {
     Token breakToken = node[Token::Type::BREAKTK];
     auto* stmt       = ctx.Make<BreakStmt>(breakToken);
     stmt->setTargetScope(breakableScope.top());
@@ -368,7 +462,7 @@ Stmt* CSTVisitor::visitBreakStmt(const CSTNode& node) {
 }
 
 // 'continue' ';'
-Stmt* CSTVisitor::visitContinueStmt(const CSTNode& node) {
+Stmt* CSTVisitWorker::visitContinueStmt(const CSTNode& node) {
     Token continueToken = node[Token::Type::CONTINUETK];
     auto* stmt          = ctx.Make<ContinueStmt>(continueToken);
     stmt->setTargetScope(continuableScope.top());
@@ -376,7 +470,7 @@ Stmt* CSTVisitor::visitContinueStmt(const CSTNode& node) {
 }
 
 // 'printf''('StringConst {','Exp}')'';'
-Stmt* CSTVisitor::visitPrintfStmt(const CSTNode& node) {
+Stmt* CSTVisitWorker::visitPrintfStmt(const CSTNode& node) {
     Token printfToken = node[Token::Type::PRINTFTK];
     auto* printfRef   = ctx.Make<DeclRefExp>(printfToken);
     auto* callExp     = ctx.Make<FuncCallExp>(printfRef);
@@ -394,7 +488,7 @@ Stmt* CSTVisitor::visitPrintfStmt(const CSTNode& node) {
 }
 
 // 语句块 Block -> '{' { Decl | Stmt } '}'
-Block* CSTVisitor::visitBlock(const CSTNode& node) {
+Block* CSTVisitWorker::visitBlock(const CSTNode& node) {
     auto  it          = node.begin();
     Token lbraceToken = std::get<Token>(*it);
     auto* block       = ctx.Make<Block>(lbraceToken);
@@ -439,7 +533,8 @@ Block* CSTVisitor::visitBlock(const CSTNode& node) {
 // ConstInitVal -> ConstExp | '{' [ ConstExp { ',' ConstExp } ] '}'
 // 变量初值
 // InitVal -> Exp | '{' [ Exp { ',' Exp } ] '}'
-CSTVisitor::VarDeclGenerator CSTVisitor::visitVarDecl(const CSTNode& node) {
+CSTVisitWorker::VarDeclGenerator CSTVisitWorker::visitVarDecl(
+    const CSTNode& node) {
     if (node.type != CSTNode::Type::CONST_DECL &&
         node.type != CSTNode::Type::VAR_DECL) {
         UNEXPECTED_TYPE(node.type);
@@ -453,7 +548,7 @@ CSTVisitor::VarDeclGenerator CSTVisitor::visitVarDecl(const CSTNode& node) {
     auto defRange = node.equal_range(isConst ? CSTNode::Type::CONST_DEF
                                              : CSTNode::Type::VAR_DEF);
     return {/*visitor=*/this, isConst, isStatic, type, defRange};
-    // VarDeclGenerator will call `CstVisitor::tansformVarDecl` for each
+    // VarDeclGenerator will call `CSTVisitWorker::tansformVarDecl` for each
     // `def` in `defRange`
     //
     // Equal to:
@@ -461,8 +556,8 @@ CSTVisitor::VarDeclGenerator CSTVisitor::visitVarDecl(const CSTNode& node) {
     //     co_await tansformVarDecl(def, isConst, isStatic, type);
     // }
 }
-VarDecl* CSTVisitor::tansformVarDecl(const CSTNode& def, bool isConst,
-                                     bool isStatic, Type* type) {
+VarDecl* CSTVisitWorker::tansformVarDecl(const CSTNode& def, bool isConst,
+                                         bool isStatic, Type* type) {
     Token ident  = def[Token::Type::IDENFR];
     auto* varDef = ctx.Make<VarDecl>(type, ident);
     if (isConst) varDef->setConst();
@@ -493,7 +588,7 @@ VarDecl* CSTVisitor::tansformVarDecl(const CSTNode& def, bool isConst,
 // FuncType -> 'int' | 'void'
 // 函数形参表 FuncFParams -> FuncFParam { ',' FuncFParam }
 // 函数形参 FuncFParam -> BType Ident ['[' ']']
-FuncDecl* CSTVisitor::visitFuncDecl(const CSTNode& node) {
+FuncDecl* CSTVisitWorker::visitFuncDecl(const CSTNode& node) {
     if (node.type != CSTNode::Type::MAIN_FUNC_DEF &&
         node.type != CSTNode::Type::FUNC_DEF) {
         UNEXPECTED_TYPE(node.type);
@@ -555,7 +650,7 @@ FuncDecl* CSTVisitor::visitFuncDecl(const CSTNode& node) {
 }
 
 // 编译单元 CompUnit -> { ConstDecl | VarDecl | FuncDef | MainFuncDef }
-CompUnit* CSTVisitor::visitCompUnit(const CSTNode& node) {
+CompUnit* CSTVisitWorker::visitCompUnit(const CSTNode& node) {
     ASSERT_AST_TYPE(COMP_UNIT, node);
 
     auto* compUnit = ctx.Make<CompUnit>(*node.firstToken());
@@ -583,7 +678,7 @@ CompUnit* CSTVisitor::visitCompUnit(const CSTNode& node) {
     return compUnit;
 }
 
-void CSTVisitor::DefineBuiltinDecl(CompUnit* cu) {
+void CSTVisitWorker::DefineBuiltinDecl(CompUnit* cu) {
     // declare i32 @getint()          ; 读取一个整数
     cu->push_back(BuildBuiltinFuncDecl("getint", Type::getIntType(), {}));
     // declare i32 @getchar()
@@ -603,7 +698,7 @@ void CSTVisitor::DefineBuiltinDecl(CompUnit* cu) {
                              {PointerType::get(Type::getCharType())}));
 }
 
-FuncDecl* CSTVisitor::BuildBuiltinFuncDecl(
+FuncDecl* CSTVisitWorker::BuildBuiltinFuncDecl(
     std::string_view funcName, Type* returnType,
     std::initializer_list<Type*> paramsType) {
     Token name{Token::Type::STRCON, funcName};
@@ -617,7 +712,7 @@ FuncDecl* CSTVisitor::BuildBuiltinFuncDecl(
     return fd;
 }
 
-bool CSTVisitor::RegistSymbol(Token identifier, Decl* decl) {
+bool CSTVisitWorker::RegistSymbol(Token identifier, Decl* decl) {
     if (symTab.exist_in_scope(identifier.content)) {
         std::stringstream ss;
         ss << "Redefinition of '" << identifier.content << '\'';
@@ -629,7 +724,7 @@ bool CSTVisitor::RegistSymbol(Token identifier, Decl* decl) {
     }
 }
 
-Decl* CSTVisitor::FindDecl(Token identifier) {
+Decl* CSTVisitWorker::FindDecl(Token identifier) {
     const auto* record = symTab.find(identifier.content);
     if (record) return record->attr;
 
@@ -637,4 +732,9 @@ Decl* CSTVisitor::FindDecl(Token identifier) {
     ss << "Use of undeclared identifier '" << identifier.content << '\'';
     reportError(ErrorInfo::Type::UNDEFINED_IDENT, identifier, ss.str());
     return nullptr;
+}
+
+CompUnit* sysy::CSTVisitor::operator()(const CSTNode& node) {
+    CSTVisitWorker worker(ctx);
+    return worker(node);
 }

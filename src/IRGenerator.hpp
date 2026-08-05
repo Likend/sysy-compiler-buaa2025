@@ -2,14 +2,13 @@
 
 #include <memory>
 
-class CompUnit;
-
 namespace ir {
 class LLVMContext;
 class Module;
 }  // namespace ir
 
 namespace sysy {
+class CompUnit;
 
 class IRGenerator {
    public:

@@ -28,6 +28,7 @@ class Module : public IntrusiveList<Function> {
 
     explicit Module(std::string moduleID, LLVMContext& c);
     std::string_view getName() const { return moduleID; }
+    LLVMContext&     getContext() const { return context; }
 
     Function*       getFunction(std::string_view name) const;
     GlobalVariable* getGlobalVariable(std::string_view name) const;

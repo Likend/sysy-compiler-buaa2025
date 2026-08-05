@@ -1,4 +1,4 @@
-#include "lexer.hpp"
+#include "Lexer.hpp"
 
 #include <cassert>
 #include <cctype>
@@ -6,8 +6,10 @@
 #include <string_view>
 #include <variant>
 
-#include "token.hpp"
+#include "Token.hpp"
 #include "util/assert.hpp"
+
+using namespace sysy;
 
 using It = std::string_view::const_iterator;
 

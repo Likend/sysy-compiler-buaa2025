@@ -7,15 +7,14 @@
 #include <utility>
 #include <variant>
 
-#include "lexer.hpp"
-#include "token.hpp"
+#include "Lexer.hpp"
+#include "Token.hpp"
 #include "util/assert.hpp"
 #include "util/iterator_transform.hpp"
 #include "util/lambda_overload.hpp"
 #include "util/scope_hash_set.hpp"
 
-struct CSTNode;
-
+namespace sysy {
 struct CSTNode {
     enum class Type : int {
         COMP_UNIT,
@@ -174,11 +173,10 @@ struct CSTNode {
     const Token* firstToken() const;
 };
 
-#ifdef DEBUG_TOKEN_TYPE_NAME
 [[nodiscard]] std::string_view CSTNode_type_name(CSTNode::Type type);
 
 std::ostream& operator<<(std::ostream& os, CSTNode::Type type);
-#endif
 std::ostream& operator<<(std::ostream& os, const CSTNode& node);
 
 std::unique_ptr<CSTNode> parse_grammer(Lexer::iterator& it);
+}  // namespace sysy

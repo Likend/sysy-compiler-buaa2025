@@ -4,8 +4,9 @@
 #include <iterator>
 #include <string_view>
 
-#include "token.hpp"
+#include "Token.hpp"
 
+namespace sysy {
 class Lexer {
    public:
     explicit constexpr Lexer(std::string_view src) : src(src) {};
@@ -15,8 +16,8 @@ class Lexer {
 
    public:
     using iterator = TokenIterator;
-    inline iterator begin() { return TokenIterator{src, src.cbegin()}; }
-    inline iterator end() { return TokenIterator{}; }
+    iterator begin() { return TokenIterator{src, src.cbegin()}; }
+    iterator end() { return TokenIterator{}; }
 
    private:
     using It = std::string_view::const_iterator;
@@ -48,17 +49,15 @@ class Lexer {
                      tok.type == Token::Type::WHITESPACE);
         }
 
-        inline TokenIterator(const TokenIterator& other) = default;
-        inline TokenIterator(TokenIterator&& other)      = default;
+        TokenIterator(const TokenIterator& other) = default;
+        TokenIterator(TokenIterator&& other)      = default;
 
-        inline TokenIterator& operator=(const TokenIterator&) = default;
-        inline TokenIterator& operator=(TokenIterator&&)      = default;
+        TokenIterator& operator=(const TokenIterator&) = default;
+        TokenIterator& operator=(TokenIterator&&)      = default;
 
-        [[nodiscard]] inline reference_type operator*() const noexcept {
-            return tok;
-        }
+        [[nodiscard]] reference_type operator*() const noexcept { return tok; }
 
-        inline TokenIterator& operator++() noexcept {
+        TokenIterator& operator++() noexcept {
             do {
                 tok = get_next_token();
             } while (tok.type == Token::Type::COMMENT ||
@@ -66,13 +65,13 @@ class Lexer {
             return *this;
         }
 
-        inline TokenIterator operator++(int) noexcept {
+        TokenIterator operator++(int) noexcept {
             auto temp = *this;
             ++(*this);
             return temp;
         }
 
-        inline bool operator==(const TokenIterator& other) const noexcept {
+        bool operator==(const TokenIterator& other) const noexcept {
             if (tok.type != other.tok.type) return false;
             if (tok.content.size() != other.tok.content.size()) return false;
             if (tok.content.size() == 0) {
@@ -81,7 +80,7 @@ class Lexer {
             return tok.content.data() == other.tok.content.data();
         }
 
-        inline bool operator!=(const TokenIterator& other) const noexcept {
+        bool operator!=(const TokenIterator& other) const noexcept {
             return !this->operator==(other);
         }
 
@@ -90,3 +89,4 @@ class Lexer {
     };
     // static_assert(std::forward_iterator<Iterator>); // C++20
 };
+}  // namespace sysy

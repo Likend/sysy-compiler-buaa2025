@@ -4,11 +4,17 @@
 #include <ostream>
 #include <vector>
 
-#include "ir/IRBuilder.hpp"
-#include "ir/LLVMContext.hpp"
 #include "ir/Type.hpp"
+#include "util/assert.hpp"
+#include "util/ConstArray.hpp"
 #include "util/iterator_range.hpp"
 
+namespace ir {
+class IRBuilder;
+class LLVMContext;
+}  // namespace ir
+
+namespace sysy {
 class Type {
    public:
     virtual ~Type() = default;
@@ -58,25 +64,28 @@ class ArrayType : public Type {
 };
 
 class FunctionType : public Type {
-    Type*              returnType;
-    std::vector<Type*> paramTypes;
+    Type*             returnType;
+    ConstArray<Type*> paramTypes;
 
-    FunctionType(Type* returnType, std::vector<Type*> paramTypes)
+    FunctionType(Type* returnType, ConstArray<Type*> paramTypes)
         : returnType(returnType), paramTypes(std::move(paramTypes)) {}
 
    public:
-    static FunctionType* get(Type* returnType, std::vector<Type*> paramTypes);
+    static FunctionType* get(Type*                     returnType,
+                             const std::vector<Type*>& paramTypes);
+    static FunctionType* get(Type* returnType, ConstArray<Type*> paramTypes);
 
     Type* getReturnType() const { return returnType; }
     Type* getParamType(size_t i) const { return paramTypes[i]; }
 
-    using param_iterator = decltype(paramTypes.cbegin());
+    using param_iterator = Type**;
     using param_range    = iterator_range<param_iterator>;
-    param_iterator params_begin() const { return paramTypes.cbegin(); }
-    param_iterator params_end() const { return paramTypes.cend(); }
-    param_range    params() const { return {params_begin(), params_end()}; }
+    param_iterator params_begin() const { return paramTypes.begin(); }
+    param_iterator params_end() const { return paramTypes.end(); }
+    param_range    params() const { return {paramTypes}; }
 
     ir::FunctionType* toIr(ir::IRBuilder& builder) const override;
 };
 
 std::ostream& operator<<(std::ostream&, Type*);
+}  // namespace sysy

@@ -7,11 +7,12 @@
 #include <variant>
 #include <vector>
 
-#include "token.hpp"
-#include "type.hpp"
+#include "Token.hpp"
+#include "Type.hpp"
 #include "util/assert.hpp"
 #include "util/iterator_range.hpp"
 
+namespace sysy {
 class AstNode {
    private:
     Token keyword;
@@ -63,7 +64,7 @@ class Decl : public AstNode {
     Type*            getType() const { return type; }
 
    protected:
-    void setType(Type*);
+    void setType(Type* type) { this->type = type; }
 };
 
 class VarDecl final : public Decl {
@@ -423,3 +424,4 @@ class UnaryOpExp final : public Exp {
     Token getOperatorToken() const { return getKeywordToken(); }
     Op getOperator() const { return static_cast<Op>(getOperatorToken().type); }
 };
+}  // namespace sysy

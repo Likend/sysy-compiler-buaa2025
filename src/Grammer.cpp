@@ -1,4 +1,4 @@
-#include "grammer.hpp"
+#include "Grammer.hpp"
 
 #include <cstdint>
 #include <memory>
@@ -8,11 +8,13 @@
 #include <variant>
 #include <vector>
 
-#include "error.hpp"
-#include "lexer.hpp"
-#include "token.hpp"
+#include "Error.hpp"
+#include "Lexer.hpp"
+#include "Token.hpp"
 #include "util/assert.hpp"
 #include "util/lambda_overload.hpp"
+
+using namespace sysy;
 
 const Token* CSTNode::firstToken() const {
     if (empty()) return nullptr;
@@ -24,7 +26,7 @@ const Token* CSTNode::firstToken() const {
     return std::visit(visitor, *begin());
 }
 
-[[nodiscard]] std::string_view CSTNode_type_name(CSTNode::Type type) {
+[[nodiscard]] std::string_view sysy::CSTNode_type_name(CSTNode::Type type) {
     switch (type) {
         case CSTNode::Type::COMP_UNIT:
             return "CompUnit";
@@ -96,12 +98,12 @@ const Token* CSTNode::firstToken() const {
     UNREACHABLE();
 }
 
-std::ostream& operator<<(std::ostream& os, CSTNode::Type type) {
+std::ostream& sysy::operator<<(std::ostream& os, CSTNode::Type type) {
     os << CSTNode_type_name(type);
     return os;
 }
 
-std::ostream& operator<<(std::ostream& os, const CSTNode& node) {
+std::ostream& sysy::operator<<(std::ostream& os, const CSTNode& node) {
     auto visitor = overloaded{
         [&os](const Token& token) {
             os << token.type << ' ' << token.content << std::endl;
@@ -148,6 +150,7 @@ std::ostream& operator<<(std::ostream& os, const CSTNode& node) {
 #endif
 }
 
+namespace {
 using CstNodePtr = std::unique_ptr<CSTNode>;
 using Element    = std::variant<CstNodePtr, Token>;
 using Map        = CSTNode;
@@ -436,8 +439,9 @@ DEFINE(REL_EXP, BINEXP(REL_EXP, n(ADD_EXP), t(LSS), t(LEQ), t(GRE), t(GEQ)));
 DEFINE(EQ_EXP, BINEXP(EQ_EXP, n(REL_EXP), t(EQL), t(NEQ)));
 DEFINE(LAND_EXP, BINEXP(LAND_EXP, n(EQ_EXP), t(AND)));
 DEFINE(LOR_EXP, BINEXP(LOR_EXP, n(LAND_EXP), t(OR)));
+}  // namespace
 
-std::unique_ptr<CSTNode> parse_grammer(Lexer::iterator& it) {
+std::unique_ptr<CSTNode> sysy::parse_grammer(Lexer::iterator& it) {
     auto  compUnit = std::make_unique<CSTNode>(CSTNode::Type::COMP_UNIT);
     Token none;
     bool  result = ParseNode<CSTNode::Type::COMP_UNIT>{}(

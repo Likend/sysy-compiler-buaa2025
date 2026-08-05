@@ -5,12 +5,13 @@
 #include <unordered_map>
 #include <vector>
 
-#include "ast_node.hpp"
+#include "ASTNode.hpp"
 #include "ir/BasicBlock.hpp"
 #include "ir/IRBuilder.hpp"
 #include "ir/Value.hpp"
 #include "util/AdtHelper.hpp"
 
+namespace sysy {
 class ExprConstEvaluator {
    public:
     class result {
@@ -70,9 +71,9 @@ class ExprValueEvaluator {
     result evalRValue(Exp*);
     result evalRValue(IntLiteralExp*);
     result evalRValue(StringLiteralExp*);
-    result evalRValue(DeclRefExp*);
     result evalRValue(ImplicitCastExpr*);
     result evalRValue(FuncCallExp*);
+    result evalRValue(DeclRefExp*);
     result evalRValue(ArrayAccessExp*);
     result evalRValue(BinaryOpExp*);
     result evalRValue(UnaryOpExp*);
@@ -80,6 +81,8 @@ class ExprValueEvaluator {
     /// Evaluater AstNode as L-value expressions.
     /// @return An address value for this L-value.
     result evalLValue(Exp*);
+    result evalLValue(DeclRefExp*);
+    result evalLValue(ArrayAccessExp*);
 
     void evalCondition(Exp*, ir::BasicBlock* trueBB, ir::BasicBlock* falseBB);
     void evalConditionAnd(BinaryOpExp*, ir::BasicBlock* trueBB,
@@ -91,3 +94,4 @@ class ExprValueEvaluator {
     const std::unordered_map<Decl*, ir::Value*>& declMap;
     ir::IRBuilder&                               builder;
 };
+}  // namespace sysy

@@ -24,13 +24,13 @@ include_directories(src)
 # )
 
 file(GLOB_RECURSE SRCS src/*.cpp)
-list(REMOVE_ITEM SRCS src/main.cpp)
+list(REMOVE_ITEM SRCS src/Main.cpp)
 
 add_library(Compiler_lib STATIC ${SRCS})
 target_compile_definitions(Compiler_lib PRIVATE DEBUG_TOKEN_TYPE_NAME)
 # target_link_libraries(Compiler_lib PRIVATE ${LLVM_LINK_LIBS})
 
-add_executable(Compiler src/main.cpp)
+add_executable(Compiler src/Main.cpp)
 target_link_libraries(Compiler Compiler_lib)
 
 target_compile_definitions(Compiler PRIVATE DEBUG_TOKEN_TYPE_NAME)

@@ -5,8 +5,8 @@
 #include <gtest/gtest.h>
 
 #include "gtest/gtest.h"
-#include "lexer.hpp"
-#include "token.hpp"
+#include "Lexer.hpp"
+#include "Token.hpp"
 
 class LexerTest : public testing::Test {};
 

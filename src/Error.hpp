@@ -2,8 +2,9 @@
 
 #include <vector>
 
-#include "token.hpp"
+#include "Token.hpp"
 
+namespace sysy {
 struct ErrorInfo {
     enum class Type : char {
         ERROR_TOKEN                     = 'a',
@@ -38,3 +39,4 @@ void reportError(ErrorInfo::Type error_type, const Token& token,
                  std::string msg);
 
 bool has_error();
+}  // namespace sysy

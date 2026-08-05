@@ -1,12 +1,16 @@
-#include "ast_node.hpp"
+#include "ASTNode.hpp"
 
+#include <algorithm>
 #include <optional>
 #include <sstream>
 
-#include "error.hpp"
+#include "Error.hpp"
 #include "ExprEvaluator.hpp"
-#include "type.hpp"
+#include "Type.hpp"
 #include "util/assert.hpp"
+#include "util/ConstArray.hpp"
+
+using namespace sysy;
 
 StringLiteralExp::StringLiteralExp(Token strcon)
     : Exp(strcon), value(strcon.evaluateStrLiteral()) {
@@ -49,9 +53,9 @@ void VarDecl::setPointer() {
 }
 
 void FuncDecl::EndParams() {
-    std::vector<Type*> paramTypes;
-    paramTypes.reserve(paramsLs.size());
-    for (auto* vd : paramsLs) paramTypes.push_back(vd->getType());
+    ConstArray<Type*> paramTypes(paramsLs.size());
+    std::transform(paramsLs.begin(), paramsLs.end(), paramTypes.begin(),
+                   [](VarDecl* vd) { return vd->getType(); });
 
     Type* type = getType();  // return type
     type       = FunctionType::get(type, std::move(paramTypes));

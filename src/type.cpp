@@ -1,7 +1,9 @@
-#include "type.hpp"
+#include "Type.hpp"
 
 #include <algorithm>
 #include <cstddef>
+#include <cstring>
+#include <functional>
 #include <iterator>
 #include <memory>
 #include <ostream>
@@ -10,9 +12,14 @@
 #include <vector>
 
 #include "ir/IRBuilder.hpp"
+#include "ir/LLVMContext.hpp"
 #include "ir/Type.hpp"
 #include "util/assert.hpp"
+#include "util/ConstArray.hpp"
 #include "util/Delimeter.hpp"
+
+using namespace sysy;
+using std::size_t;
 
 Type* Type::getVoidType() {
     static Type type{};
@@ -74,15 +81,34 @@ ArrayType* ArrayType::get(Type* baseType, size_t size) {
     return it.get();
 }
 
-FunctionType* FunctionType::get(Type*              returnType,
-                                std::vector<Type*> paramTypes) {
-    static std::unordered_map<std::tuple<Type*, std::vector<Type*>>,
-                              std::unique_ptr<FunctionType>>
-          map;
-    auto& it = map[std::make_tuple(returnType, paramTypes)];
+using TypeArray = ConstArray<Type*>;
+
+template <>
+struct std::hash<TypeArray> {
+    size_t operator()(const TypeArray& v) const {
+        size_t ret = 1;
+        for (auto* item : v) {
+            ret = (ret << 1) + std::hash<Type*>{}(item);
+        }
+        return ret;
+    }
+};
+
+FunctionType* FunctionType::get(Type*                     returnType,
+                                const std::vector<Type*>& paramTypes) {
+    return get(returnType, TypeArray(paramTypes.begin(), paramTypes.end()));
+}
+
+FunctionType* FunctionType::get(Type*             returnType,
+                                ConstArray<Type*> paramTypes) {
+    static std::unordered_map<TypeArray, std::unique_ptr<FunctionType>> map;
+    TypeArray query(paramTypes.size() + 1);
+    query[0] = returnType;
+    std::copy(paramTypes.begin(), paramTypes.end(), &query[1]);
+    auto& it = map[query];
     if (!it.get()) {
         it = std::unique_ptr<FunctionType>(
-            new FunctionType{returnType, std::move(paramTypes)});
+            new FunctionType(returnType, std::move(paramTypes)));
     }
     return it.get();
 }
@@ -114,7 +140,7 @@ ir::FunctionType* FunctionType::toIr(ir::IRBuilder& builder) const {
     return ir::FunctionType::get(getReturnType()->toIr(builder), params, false);
 }
 
-std::ostream& operator<<(std::ostream& os, Type* type) {
+std::ostream& sysy::operator<<(std::ostream& os, Type* type) {
     if (type->isIntType()) {
         os << "int";
     } else if (type->isCharType()) {

@@ -3,10 +3,13 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "ast_node.hpp"
+#include "ASTNode.hpp"
 #include "ir/BasicBlock.hpp"
-#include "type.hpp"
+#include "ir/Value.hpp"
+#include "Type.hpp"
 #include "util/assert.hpp"
+
+using namespace sysy;
 
 using std::int32_t;
 using std::string;
@@ -98,6 +101,7 @@ auto ExprConstEvaluator::eval(ImplicitCastExpr* ice, AccessPath path)
         case ImplicitCastExpr::FunctionToPointerDecay:
             return eval(ice->getBaseExpr(), std::move(path));
     }
+    UNREACHABLE();
 }
 
 auto ExprConstEvaluator::eval(FuncCallExp*, AccessPath) -> result {
@@ -176,6 +180,7 @@ auto ExprConstEvaluator::eval(UnaryOpExp* uoe, AccessPath path) -> result {
         case UnaryOpExp::Op::NOT:
             return result::Success{!e};
     }
+    UNREACHABLE();
 }
 
 auto ExprValueEvaluator::evalRValue(Exp* e) -> result {
@@ -209,13 +214,6 @@ auto ExprValueEvaluator::evalRValue(StringLiteralExp* sle) -> result {
     NOT_NULL(sle);
     return {/*value=*/
             builder.CreateGlobalString(sle->getValue(), ".str")};
-}
-
-auto ExprValueEvaluator::evalRValue(DeclRefExp* dre) -> result {
-    NOT_NULL(dre);
-
-    Decl* decl = dre->getDecl();
-    return {declMap.at(decl)};
 }
 
 auto ExprValueEvaluator::evalRValue(ImplicitCastExpr* ice) -> result {
@@ -256,19 +254,20 @@ auto ExprValueEvaluator::evalRValue(FuncCallExp* fce) -> result {
     return {builder.CreateCall(funcTy->toIr(builder), callee, args, "call")};
 }
 
+auto ExprValueEvaluator::evalRValue(DeclRefExp* dre) -> result {
+    NOT_NULL(dre);
+
+    ir::Value* addr = evalLValue(dre).value;
+    return {
+        builder.CreateLoad(dre->getType()->toIr(builder), addr, "load.dre")};
+}
+
 auto ExprValueEvaluator::evalRValue(ArrayAccessExp* aae) -> result {
     NOT_NULL(aae);
 
-    // Evaluate array pointer expression.
-    Exp*       arrExpr = aae->getBaseExp();
-    ir::Value* arrVal  = evalRValue(arrExpr).value;
-
-    // Evaluate index expression.
-    Exp*       idxExpr = aae->getIndexExp();
-    ir::Value* idxVal  = evalRValue(idxExpr).value;
-
-    return {builder.CreateGEP(aae->getType()->toIr(builder), arrVal, {idxVal},
-                              "access")};
+    ir::Value* addr = evalLValue(aae).value;
+    return {
+        builder.CreateLoad(aae->getType()->toIr(builder), addr, "load.aae")};
 }
 
 auto ExprValueEvaluator::evalRValue(BinaryOpExp* boe) -> result {
@@ -289,41 +288,47 @@ auto ExprValueEvaluator::evalRValue(BinaryOpExp* boe) -> result {
 
     l = evalRValue(lExpr).value;
 
+    ir::Value* v;
     switch (boe->getOperator()) {
         case BinaryOpExp::Op::PLUS:
-            return {builder.CreateNSWAdd(l, r, "add")};
+            v = builder.CreateNSWAdd(l, r, "add");
+            break;
         case BinaryOpExp::Op::MINU:
-            return {builder.CreateNSWSub(l, r, "sub")};
+            v = builder.CreateNSWSub(l, r, "sub");
+            break;
         case BinaryOpExp::Op::MULT:
-            return {builder.CreateNSWMul(l, r, "mul")};
+            v = builder.CreateNSWMul(l, r, "mul");
+            break;
         case BinaryOpExp::Op::DIV:
-            return {builder.CreateSDiv(l, r, "sdiv")};
+            v = builder.CreateSDiv(l, r, "sdiv");
+            break;
         case BinaryOpExp::Op::MOD:
-            return {builder.CreateSRem(l, r, "srem")};
-        case BinaryOpExp::Op::LSS: {
-            auto* v = builder.CreateICmpSLT(l, r, "slt");
-            return {builder.CreateZExt(v, builder.getInt32Ty(), "ext")};
-        }
-        case BinaryOpExp::Op::LEQ: {
-            auto* v = builder.CreateICmpSLE(l, r, "sle");
-            return {builder.CreateZExt(v, builder.getInt32Ty(), "ext")};
-        }
-        case BinaryOpExp::Op::GRE: {
-            auto* v = builder.CreateICmpSGT(l, r, "sgt");
-            return {builder.CreateZExt(v, builder.getInt32Ty(), "ext")};
-        }
-        case BinaryOpExp::Op::GEQ: {
-            auto* v = builder.CreateICmpSGE(l, r, "sge");
-            return {builder.CreateZExt(v, builder.getInt32Ty(), "ext")};
-        }
-        case BinaryOpExp::Op::EQL: {
-            auto* v = builder.CreateICmpEQ(l, r, "eq");
-            return {builder.CreateZExt(v, builder.getInt32Ty(), "ext")};
-        }
-        case BinaryOpExp::Op::NEQ: {
-            auto* v = builder.CreateICmpNE(l, r, "ne");
-            return {builder.CreateZExt(v, builder.getInt32Ty(), "ext")};
-        }
+            v = builder.CreateSRem(l, r, "srem");
+            break;
+        case BinaryOpExp::Op::LSS:
+            v = builder.CreateICmpSLT(l, r, "slt");
+            v = builder.CreateZExt(v, builder.getInt32Ty(), "ext");
+            break;
+        case BinaryOpExp::Op::LEQ:
+            v = builder.CreateICmpSLE(l, r, "sle");
+            v = builder.CreateZExt(v, builder.getInt32Ty(), "ext");
+            break;
+        case BinaryOpExp::Op::GRE:
+            v = builder.CreateICmpSGT(l, r, "sgt");
+            v = builder.CreateZExt(v, builder.getInt32Ty(), "ext");
+            break;
+        case BinaryOpExp::Op::GEQ:
+            v = builder.CreateICmpSGE(l, r, "sge");
+            v = builder.CreateZExt(v, builder.getInt32Ty(), "ext");
+            break;
+        case BinaryOpExp::Op::EQL:
+            v = builder.CreateICmpEQ(l, r, "eq");
+            v = builder.CreateZExt(v, builder.getInt32Ty(), "ext");
+            break;
+        case BinaryOpExp::Op::NEQ:
+            v = builder.CreateICmpNE(l, r, "ne");
+            v = builder.CreateZExt(v, builder.getInt32Ty(), "ext");
+            break;
         case BinaryOpExp::Op::AND:
             // TODO: requires PHI nodes
             // ir::BasicBlock* rhsBB =
@@ -335,10 +340,70 @@ auto ExprValueEvaluator::evalRValue(BinaryOpExp* boe) -> result {
             //     "land.end",
             //                            builder.GetInsertBlock()->parent());
         case BinaryOpExp::Op::OR:
-            UNREACHABLE();  // TODO
+            // TODO
         case BinaryOpExp::Op::ASSIGN:
             UNREACHABLE();
     }
+
+    return {v};
+}
+
+auto ExprValueEvaluator::evalRValue(UnaryOpExp* uoe) -> result {
+    NOT_NULL(uoe);
+    Exp*       e = uoe->getExp();
+    ir::Value* v = evalRValue(e).value;
+
+    switch (uoe->getOperator()) {
+        case UnaryOpExp::Op::PLUS:
+            break;
+        case UnaryOpExp::Op::MINU:
+            // v = 0 - v;
+            v = builder.CreateNSWSub(builder.getInt32(0), v, "minu");
+            break;
+        case UnaryOpExp::Op::NOT:
+            v = builder.CreateICmpEQ(builder.getInt32(0), v, "not");
+            v = builder.CreateZExt(v, builder.getInt32Ty(), "ext");
+            break;
+    }
+
+    return {v};
+}
+
+auto ExprValueEvaluator::evalLValue(Exp* e) -> result {
+    NOT_NULL(e);
+    ASSERT_WITH(!e->getType()->isErrorType(), "Expr type is ErrorType");
+
+    if (auto* dre = dynamic_cast<DeclRefExp*>(e)) {
+        return evalLValue(dre);
+    } else if (auto* aae = dynamic_cast<ArrayAccessExp*>(e)) {
+        return evalLValue(aae);
+    }
+
+    UNREACHABLE();
+}
+
+auto ExprValueEvaluator::evalLValue(DeclRefExp* dre) -> result {
+    NOT_NULL(dre);
+
+    Decl*      decl = dre->getDecl();
+    ir::Value* addr = declMap.at(decl);
+    return {addr};
+}
+
+auto ExprValueEvaluator::evalLValue(ArrayAccessExp* aae) -> result {
+    NOT_NULL(aae);
+
+    // Evaluate array pointer expression.
+    Exp*       arrExpr = aae->getBaseExp();
+    ir::Value* arrVal  = evalRValue(arrExpr).value;
+
+    // Evaluate index expression.
+    Exp*       idxExpr = aae->getIndexExp();
+    ir::Value* idxVal  = evalRValue(idxExpr).value;
+
+    return {builder.CreateGEP(
+        /*pointeeTy=*/aae->getType()->toIr(builder),
+        /*ptr=*/arrVal, {idxVal}, "access")};
 }
 
 void ExprValueEvaluator::evalCondition(Exp* e, ir::BasicBlock* trueBB,

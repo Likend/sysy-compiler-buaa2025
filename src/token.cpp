@@ -1,8 +1,10 @@
-#include "token.hpp"
+#include "Token.hpp"
 
 #include <cstdint>
 
 #include "util/assert.hpp"
+
+using namespace sysy;
 
 int32_t Token::evaluateIntLiteral() const {
     ASSERT(type == Type::INTCON);
@@ -49,7 +51,7 @@ std::string Token::evaluateStrLiteral() const {
     return str;
 }
 
-std::string_view token_type_name(Token::Type type) {
+std::string_view sysy::token_type_name(Token::Type type) {
     switch (type) {
 #define HANDEL_CONSTANT_KEYWORD(X) \
     case Token::Type::X:           \
@@ -77,11 +79,11 @@ std::string_view token_type_name(Token::Type type) {
 }
 
 #define HANDLE_RESERVED_KEYWORD(X, V) {V, Token::Type::X},
-const std::unordered_map<std::string_view, Token::Type> RESERVED_KEYWORDS_MAP =
-    {EXPAND_RESERVED_KEYWORDS};
+const std::unordered_map<std::string_view, Token::Type>
+    sysy::RESERVED_KEYWORDS_MAP = {EXPAND_RESERVED_KEYWORDS};
 #undef HANDLE_RESERVED_KEYWORD
 
-std::ostream& operator<<(std::ostream& os, Token::Type type) {
+std::ostream& sysy::operator<<(std::ostream& os, Token::Type type) {
     if (type == Token::Type::ERROR)
         return os << "ERROR TOKEN!";
     else if (type != Token::Type::NONE)
