@@ -13,9 +13,9 @@
 
 namespace codegen {
 struct StackObject {
-    uint64_t stackID;
-    int64_t  spOffset;
-    uint64_t size = 32;  // bits
+    std::uint64_t stackID;
+    std::int64_t  spOffset;
+    std::uint64_t size = 32;  // bits
     // Align Alignment;
     const ir::Value* alloca = nullptr;
 };
@@ -25,10 +25,10 @@ class MachineFunction : public IntrusiveList<MachineBasicBlock> {
     const ir::Function& f;
 
     std::map<Register, RegisterInfo> regInfos;
-    size_t                           lastRegID = 0;
+    std::size_t                      lastRegID = 0;
 
     std::vector<StackObject> stackObjects;
-    uint64_t                 lastStackID = 0;
+    std::uint64_t            lastStackID = 0;
 
    public:
     std::string annotation;
@@ -38,7 +38,8 @@ class MachineFunction : public IntrusiveList<MachineBasicBlock> {
 
     const ir::Function& getFunction() const { return f; }
 
-    uint64_t CreateStackObject(size_t size, const ir::Value* alloca = nullptr) {
+    std::uint64_t CreateStackObject(size_t           size,
+                                    const ir::Value* alloca = nullptr) {
         ASSERT(size % 32 == 0);
         StackObject obj;
         obj.stackID  = lastStackID++;
@@ -59,8 +60,8 @@ class MachineFunction : public IntrusiveList<MachineBasicBlock> {
     }
 
     Register CreateVReg() {
-        uint32_t index = lastRegID++;
-        Register reg{Register::VirtualRegister, index};
+        std::uint32_t index = lastRegID++;
+        Register      reg{Register::VirtualRegister, index};
         regInfos[reg] = RegisterInfo{};
         return reg;
     }

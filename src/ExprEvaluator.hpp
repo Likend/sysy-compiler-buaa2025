@@ -16,7 +16,7 @@ class ExprConstEvaluator {
     class result {
        public:
         struct Success {
-            int32_t Val;
+            std::int32_t Val;
         };
         struct Fail {};
 
@@ -35,10 +35,10 @@ class ExprConstEvaluator {
    private:
     struct AccessPathPart {
         struct Index {
-            int32_t Val;
+            std::int32_t Val;
         };
         struct Call {
-            std::unique_ptr<int32_t[]> params;
+            std::unique_ptr<std::int32_t[]> params;
         };
         INJECT_ADT_BOILERPLATE(AccessPathPart, Index, Call);
     };

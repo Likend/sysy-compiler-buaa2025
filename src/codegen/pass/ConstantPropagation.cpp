@@ -15,6 +15,8 @@
 
 using namespace codegen;
 
+using std::int32_t;
+
 struct Lattice {
     enum Type { Top, Bottom, Constant };
     Type    type     = Top;
@@ -23,8 +25,9 @@ struct Lattice {
 
 struct LatticeAnalysis : std::unordered_map<Register, Lattice> {};
 
-Lattice evaluate(MachineInstr& mi, const LatticeAnalysis& lattices);
-bool    rewriteInstruction(MachineInstr& mi, const LatticeAnalysis& lattices);
+static Lattice evaluate(MachineInstr& mi, const LatticeAnalysis& lattices);
+static bool    rewriteInstruction(MachineInstr&          mi,
+                                  const LatticeAnalysis& lattices);
 
 bool ConstantPropagationPass::runOnMachineFunction(MachineFunction& mf) {
     if (mf.empty()) return false;

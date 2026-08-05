@@ -263,14 +263,14 @@ class DeclStmt final : public Stmt, public std::vector<Decl*> {
 };
 
 class IntLiteralExp final : public Exp {
-    int32_t value;
+    std::int32_t value;
 
    public:
     IntLiteralExp(Token intcon)
         : Exp(intcon, Type::getIntType()), value(intcon.evaluateIntLiteral()) {}
 
-    Token   getValueToken() const { return getKeywordToken(); }
-    int32_t getValue() const { return value; }
+    Token        getValueToken() const { return getKeywordToken(); }
+    std::int32_t getValue() const { return value; }
 };
 
 class StringLiteralExp final : public Exp {

@@ -23,7 +23,7 @@ struct RegisterAllocation : std::unordered_map<Register, Register> {
     void     AssignReg(Register vreg, Register reg) {
         auto [it, inserted] = try_emplace(vreg, reg);
         ASSERT_WITH(inserted,
-                        "Virtual register is already be assigned to a  register.");
+                    "Virtual register is already be assigned to a  register.");
     }
     void UnassignReg(Register vreg) { erase(vreg); }
 };

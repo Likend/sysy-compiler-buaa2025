@@ -47,18 +47,16 @@ class PassManager {
     template <typename AnalysisT>
     AnalysisT& getAnalysis() {
         auto it = analysis.find(std::type_index(typeid(AnalysisT)));
-        ASSERT_WITH(it != analysis.end(), std::string("Type ") +
-                                              typeid(AnalysisT).name() +
-                                              " not found in container.");
+        ASSERT_WITH(it != analysis.end(), std::string("Type"),
+                    typeid(AnalysisT).name(), "not found in container.");
         return it->second.cast<AnalysisT>();
     }
 
     template <typename AnalysisT>
     void removeAnalysis() {
         auto it = analysis.find(std::type_index(typeid(AnalysisT)));
-        ASSERT_WITH(it != analysis.end(), std::string("Type ") +
-                                              typeid(AnalysisT).name() +
-                                              " not found in container.");
+        ASSERT_WITH(it != analysis.end(), std::string("Type"),
+                    typeid(AnalysisT).name(), "not found in container.");
         analysis.erase(it);
     }
 

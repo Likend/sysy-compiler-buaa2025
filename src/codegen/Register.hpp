@@ -19,10 +19,10 @@ class Register {
 #endif
     union {
         struct {
-            RegisterType type : 2;
-            uint32_t     regNo : 30;
+            RegisterType  type : 2;
+            std::uint32_t regNo : 30;
         };
-        uint32_t val : 32;
+        std::uint32_t val : 32;
     };
 #if defined(__clang__)
 #pragma clang diagnostic pop
@@ -31,16 +31,16 @@ class Register {
 #endif
 
    public:
-    constexpr Register(uint32_t val = 0) : val(val) {}
-    constexpr Register(RegisterType type, uint32_t index)
+    constexpr Register(std::uint32_t val = 0) : val(val) {}
+    constexpr Register(RegisterType type, std::uint32_t index)
         : type(type), regNo(index) {}
 
     constexpr bool isStack() const { return type == StackRegister; }
     constexpr bool isPhysical() const { return type == PhysicalRegister; }
     constexpr bool isVirtual() const { return type == VirtualRegister; }
 
-    constexpr uint32_t index() const { return regNo; }
-    constexpr uint32_t innerVal() const { return val; }
+    constexpr std::uint32_t index() const { return regNo; }
+    constexpr std::uint32_t innerVal() const { return val; }
 
     constexpr bool operator==(Register other) const { return val == other.val; }
     constexpr bool operator!=(Register other) const { return val != other.val; }
@@ -55,11 +55,9 @@ class Register {
 #include "codegen/RegDefs.hpp"
 }  // namespace codegen
 
-namespace std {
 template <>
-struct hash<codegen::Register> {
+struct std::hash<codegen::Register> {
     size_t operator()(const codegen::Register& t) const noexcept {
         return t.innerVal();
     }
 };
-}  // namespace std

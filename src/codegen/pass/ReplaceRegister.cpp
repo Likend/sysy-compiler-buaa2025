@@ -1,9 +1,5 @@
 #include "codegen/pass/ReplaceRegister.hpp"
 
-#include <algorithm>
-#include <iterator>
-#include <set>
-
 #include "codegen/MachineBasicBlock.hpp"
 #include "codegen/MachineFunction.hpp"
 #include "codegen/MachineInstr.hpp"
@@ -11,7 +7,6 @@
 #include "codegen/pass/LinerScanRegisterAlloc.hpp"
 #include "codegen/Register.hpp"
 #include "codegen/RegisterInfo.hpp"
-#include "ir/Constants.hpp"
 #include "ir/GlobalValue.hpp"
 #include "util/assert.hpp"
 #include "util/IntrusiveList.hpp"

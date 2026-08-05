@@ -1,17 +1,21 @@
 #include "ExprEvaluator.hpp"
 
 #include <cstddef>
+#include <cstdint>
 
 #include "ast_node.hpp"
 #include "ir/BasicBlock.hpp"
 #include "type.hpp"
 #include "util/assert.hpp"
 
-ExprConstEvaluator::result ExprConstEvaluator::operator()(Exp* expr) {
+using std::int32_t;
+using std::string;
+
+auto ExprConstEvaluator::operator()(Exp* expr) -> result {
     return eval(expr, AccessPath{});
 }
 
-ExprConstEvaluator::result ExprConstEvaluator::eval(Exp* e, AccessPath path) {
+auto ExprConstEvaluator::eval(Exp* e, AccessPath path) -> result {
     NOT_NULL(e);
 
     if (auto* ile = dynamic_cast<IntLiteralExp*>(e))
@@ -34,21 +38,20 @@ ExprConstEvaluator::result ExprConstEvaluator::eval(Exp* e, AccessPath path) {
     UNREACHABLE();
 }
 
-ExprConstEvaluator::result ExprConstEvaluator::eval(IntLiteralExp* ile,
-                                                    AccessPath     path) {
+auto ExprConstEvaluator::eval(IntLiteralExp* ile, AccessPath path) -> result {
     if (path.empty())
         return result::Success{ile->getValue()};
     else
         return result::Fail{};
 }
 
-ExprConstEvaluator::result ExprConstEvaluator::eval(StringLiteralExp* sle,
-                                                    AccessPath        path) {
+auto ExprConstEvaluator::eval(StringLiteralExp* sle, AccessPath path)
+    -> result {
     if (path.size() == 1) {
         return path[0].match(
             [sle](const AccessPathPart::Index& index) -> result {
-                int32_t     idx = index.Val;
-                std::string str = sle->getValue();
+                int32_t idx = index.Val;
+                string  str = sle->getValue();
                 if (static_cast<size_t>(idx) < str.size())
                     return result::Success{str[idx]};
                 else
@@ -59,8 +62,7 @@ ExprConstEvaluator::result ExprConstEvaluator::eval(StringLiteralExp* sle,
     return result::Fail{};
 }
 
-ExprConstEvaluator::result ExprConstEvaluator::eval(DeclRefExp* dre,
-                                                    AccessPath  path) {
+auto ExprConstEvaluator::eval(DeclRefExp* dre, AccessPath path) -> result {
     Decl* decl = dre->getDecl();
     if (!decl) return result::Fail{};
 
@@ -88,8 +90,8 @@ ExprConstEvaluator::result ExprConstEvaluator::eval(DeclRefExp* dre,
     return result::Fail{};
 }
 
-ExprConstEvaluator::result ExprConstEvaluator::eval(ImplicitCastExpr* ice,
-                                                    AccessPath        path) {
+auto ExprConstEvaluator::eval(ImplicitCastExpr* ice, AccessPath path)
+    -> result {
     switch (ice->getKind()) {
         case ImplicitCastExpr::LValueToRValue:
         case ImplicitCastExpr::ArrayToPointerDecay:
@@ -98,12 +100,11 @@ ExprConstEvaluator::result ExprConstEvaluator::eval(ImplicitCastExpr* ice,
     }
 }
 
-ExprConstEvaluator::result ExprConstEvaluator::eval(FuncCallExp*, AccessPath) {
+auto ExprConstEvaluator::eval(FuncCallExp*, AccessPath) -> result {
     return result::Fail{};
 }
 
-ExprConstEvaluator::result ExprConstEvaluator::eval(ArrayAccessExp* aae,
-                                                    AccessPath      path) {
+auto ExprConstEvaluator::eval(ArrayAccessExp* aae, AccessPath path) -> result {
     return eval(aae->getIndexExp(), AccessPath{})
         .match(
             [&](const result::Success& suc) {
@@ -113,8 +114,7 @@ ExprConstEvaluator::result ExprConstEvaluator::eval(ArrayAccessExp* aae,
             [](const result::Fail& f) -> result { return f; });
 }
 
-ExprConstEvaluator::result ExprConstEvaluator::eval(BinaryOpExp* boe,
-                                                    AccessPath   path) {
+auto ExprConstEvaluator::eval(BinaryOpExp* boe, AccessPath path) -> result {
     if (path.size() > 0) return result::Fail{};
 
     auto lhsResult = eval(boe->getLhsExp(), AccessPath{});
@@ -160,8 +160,7 @@ ExprConstEvaluator::result ExprConstEvaluator::eval(BinaryOpExp* boe,
     return result::Fail{};
 }
 
-ExprConstEvaluator::result ExprConstEvaluator::eval(UnaryOpExp* uoe,
-                                                    AccessPath  path) {
+auto ExprConstEvaluator::eval(UnaryOpExp* uoe, AccessPath path) -> result {
     if (path.size() > 0) return result::Fail{};
 
     auto exprResult = eval(uoe, AccessPath{});
@@ -179,7 +178,7 @@ ExprConstEvaluator::result ExprConstEvaluator::eval(UnaryOpExp* uoe,
     }
 }
 
-ExprValueEvaluator::result ExprValueEvaluator::evalRValue(Exp* e) {
+auto ExprValueEvaluator::evalRValue(Exp* e) -> result {
     NOT_NULL(e);
     ASSERT_WITH(!e->getType()->isErrorType(), "Expr type is ErrorType");
 
@@ -201,27 +200,25 @@ ExprValueEvaluator::result ExprValueEvaluator::evalRValue(Exp* e) {
     UNREACHABLE();
 }
 
-ExprValueEvaluator::result ExprValueEvaluator::evalRValue(IntLiteralExp* ile) {
+auto ExprValueEvaluator::evalRValue(IntLiteralExp* ile) -> result {
     NOT_NULL(ile);
     return {/*value=*/builder.getInt32(ile->getValue())};
 }
 
-ExprValueEvaluator::result ExprValueEvaluator::evalRValue(
-    StringLiteralExp* sle) {
+auto ExprValueEvaluator::evalRValue(StringLiteralExp* sle) -> result {
     NOT_NULL(sle);
     return {/*value=*/
             builder.CreateGlobalString(sle->getValue(), ".str")};
 }
 
-ExprValueEvaluator::result ExprValueEvaluator::evalRValue(DeclRefExp* dre) {
+auto ExprValueEvaluator::evalRValue(DeclRefExp* dre) -> result {
     NOT_NULL(dre);
 
     Decl* decl = dre->getDecl();
     return {declMap.at(decl)};
 }
 
-ExprValueEvaluator::result ExprValueEvaluator::evalRValue(
-    ImplicitCastExpr* ice) {
+auto ExprValueEvaluator::evalRValue(ImplicitCastExpr* ice) -> result {
     NOT_NULL(ice);
 
     switch (ice->getKind()) {
@@ -238,7 +235,7 @@ ExprValueEvaluator::result ExprValueEvaluator::evalRValue(
     }
 }
 
-ExprValueEvaluator::result ExprValueEvaluator::evalRValue(FuncCallExp* fce) {
+auto ExprValueEvaluator::evalRValue(FuncCallExp* fce) -> result {
     NOT_NULL(fce);
 
     // Evaluate function pointer.
@@ -259,7 +256,7 @@ ExprValueEvaluator::result ExprValueEvaluator::evalRValue(FuncCallExp* fce) {
     return {builder.CreateCall(funcTy->toIr(builder), callee, args, "call")};
 }
 
-ExprValueEvaluator::result ExprValueEvaluator::evalRValue(ArrayAccessExp* aae) {
+auto ExprValueEvaluator::evalRValue(ArrayAccessExp* aae) -> result {
     NOT_NULL(aae);
 
     // Evaluate array pointer expression.
@@ -274,7 +271,7 @@ ExprValueEvaluator::result ExprValueEvaluator::evalRValue(ArrayAccessExp* aae) {
                               "access")};
 }
 
-ExprValueEvaluator::result ExprValueEvaluator::evalRValue(BinaryOpExp* boe) {
+auto ExprValueEvaluator::evalRValue(BinaryOpExp* boe) -> result {
     NOT_NULL(boe);
 
     Exp* lExpr = boe->getLhsExp();
