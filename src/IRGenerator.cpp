@@ -10,21 +10,72 @@
 #include "ir/Constants.hpp"
 #include "ir/Function.hpp"
 #include "ir/GlobalValue.hpp"
+#include "ir/LLVMContext.hpp"
 #include "ir/Module.hpp"
 #include "ir/Type.hpp"
 #include "type.hpp"
 
 using namespace std::string_literals;
+using namespace sysy;
 
-std::unique_ptr<ir::Module> IRGenerator::operator()(CompUnit* cu) {
-    module = std::make_unique<ir::Module>("module", context);
+using std::make_unique;
+using std::unique_ptr;
+using std::unordered_map;
 
+namespace {
+class IRGenWorker {
+   public:
+    IRGenWorker(ir::LLVMContext& context);
+
+    unique_ptr<ir::Module> operator()(CompUnit*);
+
+   private:
+    void visitCompUnit(CompUnit*);
+    void visitGlobalVarDecl(VarDecl*);
+    void visitLocalVarDecl(VarDecl*);
+    void visitFuncDecl(FuncDecl*);
+    void visitBlock(Block*);
+    void visitStmt(Stmt*);
+    void visitStmt(ExpStmt*);
+    void visitStmt(BlockStmt*);
+    void visitStmt(IfStmt*);
+    void visitStmt(WhileStmt*);
+    void visitStmt(SwitchStmt*);
+    void visitStmt(BreakStmt*);
+    void visitStmt(ContinueStmt*);
+    void visitStmt(ReturnStmt*);
+    void visitStmt(DeclStmt*);
+
+    ir::Constant* PrepareGlobalArrayInitializer(VarDecl*, ir::Type* allocTy,
+                                                ir::GlobalVariable* allocAddr);
+    ir::Constant* PrepareGlobalVarInitializer(VarDecl*, ir::Type* allocTy,
+                                              ir::GlobalVariable* allocAddr);
+
+    ir::LLVMContext&       context;
+    unique_ptr<ir::Module> module = make_unique<ir::Module>("module", context);
+    ir::IRBuilder          builder{context};
+
+    ir::Function*   initGlobalFunc = nullptr;
+    ir::BasicBlock* initGlobalBB   = nullptr;
+
+    unordered_map<Decl*, ir::Value*>      declMap{};
+    unordered_map<Stmt*, ir::BasicBlock*> breakTarget{};
+    unordered_map<Stmt*, ir::BasicBlock*> continueTarget{};
+
+    ExprConstEvaluator exprConstEvaluator{};
+    ExprValueEvaluator exprValueEvaluator{declMap, builder};
+};
+}  // namespace
+
+IRGenWorker::IRGenWorker(ir::LLVMContext& context) : context(context) {
     auto* initGlobalFuncTy =
         ir::FunctionType::get(builder.getVoidTy(), {}, false);
     initGlobalFunc = ir::Function::Create(
         initGlobalFuncTy, ir::GlobalValue::InternalLinkage, ".init", *module);
     initGlobalBB = ir::BasicBlock::Create(context, ".init", initGlobalFunc);
+}
 
+unique_ptr<ir::Module> IRGenWorker::operator()(CompUnit* cu) {
     visitCompUnit(cu);
 
     builder.SetInsertPoint(initGlobalBB);
@@ -33,7 +84,7 @@ std::unique_ptr<ir::Module> IRGenerator::operator()(CompUnit* cu) {
     return std::move(module);
 }
 
-void IRGenerator::visitCompUnit(CompUnit* cu) {
+void IRGenWorker::visitCompUnit(CompUnit* cu) {
     for (Decl* globalDecl : *cu) {
         if (auto* varDecl = dynamic_cast<VarDecl*>(globalDecl)) {
             visitGlobalVarDecl(varDecl);
@@ -43,7 +94,7 @@ void IRGenerator::visitCompUnit(CompUnit* cu) {
     }
 }
 
-void IRGenerator::visitGlobalVarDecl(VarDecl* vd) {
+void IRGenWorker::visitGlobalVarDecl(VarDecl* vd) {
     ir::Type* allocTy = vd->getType()->toIr(builder);
     auto*     allocAddr =
         ir::GlobalVariable::Create(*module, allocTy,
@@ -57,10 +108,11 @@ void IRGenerator::visitGlobalVarDecl(VarDecl* vd) {
 
     // Prepare initializer
     ir::Constant* initializer;
-    if (vd->isArray())
+    if (vd->isArray()) {
         initializer = PrepareGlobalArrayInitializer(vd, allocTy, allocAddr);
-    else
+    } else {
         initializer = PrepareGlobalVarInitializer(vd, allocTy, allocAddr);
+    }
 
     allocAddr->setInitializer(initializer);
     builder.SetInsertPoint(nullptr);
@@ -68,7 +120,7 @@ void IRGenerator::visitGlobalVarDecl(VarDecl* vd) {
     declMap[vd] = allocAddr;
 }
 
-ir::Constant* IRGenerator::PrepareGlobalArrayInitializer(
+ir::Constant* IRGenWorker::PrepareGlobalArrayInitializer(
     VarDecl* vd, ir::Type* allocTy, ir::GlobalVariable* allocAddr) {
     auto* arrTy     = dynamic_cast<ArrayType*>(vd->getType());
     auto* constZero = ir::ConstantInt::get(builder.getInt32Ty(), 0);
@@ -96,7 +148,7 @@ ir::Constant* IRGenerator::PrepareGlobalArrayInitializer(
                                   initConstants);
 }
 
-ir::Constant* IRGenerator::PrepareGlobalVarInitializer(
+ir::Constant* IRGenWorker::PrepareGlobalVarInitializer(
     VarDecl* vd, ir::Type* /*allocTy*/, ir::GlobalVariable* allocAddr) {
     auto* constZero = ir::ConstantInt::get(builder.getInt32Ty(), 0);
 
@@ -116,7 +168,7 @@ ir::Constant* IRGenerator::PrepareGlobalVarInitializer(
     }
 }
 
-void IRGenerator::visitLocalVarDecl(VarDecl* vd) {
+void IRGenWorker::visitLocalVarDecl(VarDecl* vd) {
     ir::Type* allocTy   = vd->getType()->toIr(builder);
     auto*     allocAddr = builder.CreateEntryBlockAlloca(
         allocTy, nullptr, "alloc."s.append(vd->getName()));
@@ -149,7 +201,7 @@ void IRGenerator::visitLocalVarDecl(VarDecl* vd) {
     declMap[vd] = allocAddr;
 }
 
-void IRGenerator::visitFuncDecl(FuncDecl* fd) {
+void IRGenWorker::visitFuncDecl(FuncDecl* fd) {
     ir::FunctionType* fTy = fd->getType()->toIr(builder);
     auto* f = ir::Function::Create(fTy, ir::GlobalValue::ExternalLinkage,
                                    std::string(fd->getName()), *module);
@@ -182,44 +234,45 @@ void IRGenerator::visitFuncDecl(FuncDecl* fd) {
     declMap[fd] = f;
 }
 
-void IRGenerator::visitBlock(Block* b) {
+void IRGenWorker::visitBlock(Block* b) {
     for (Stmt* s : *b) visitStmt(s);
 }
 
-void IRGenerator::visitStmt(Stmt* s) {
+void IRGenWorker::visitStmt(Stmt* s) {
     if (s == nullptr) return;  // Empty stmt
-    if (auto* es = dynamic_cast<ExpStmt*>(s))
+    if (auto* es = dynamic_cast<ExpStmt*>(s)) {
         visitStmt(es);
-    else if (auto* bs = dynamic_cast<BlockStmt*>(s))
+    } else if (auto* bs = dynamic_cast<BlockStmt*>(s)) {
         visitStmt(bs);
-    else if (auto* is = dynamic_cast<IfStmt*>(s))
+    } else if (auto* is = dynamic_cast<IfStmt*>(s)) {
         visitStmt(is);
-    else if (auto* ws = dynamic_cast<WhileStmt*>(s))
+    } else if (auto* ws = dynamic_cast<WhileStmt*>(s)) {
         visitStmt(ws);
-    else if (auto* ss = dynamic_cast<SwitchStmt*>(s))
+    } else if (auto* ss = dynamic_cast<SwitchStmt*>(s)) {
         visitStmt(ss);
-    else if (auto* bs = dynamic_cast<BreakStmt*>(s))
+    } else if (auto* bs = dynamic_cast<BreakStmt*>(s)) {
         visitStmt(bs);
-    else if (auto* cs = dynamic_cast<ContinueStmt*>(s))
+    } else if (auto* cs = dynamic_cast<ContinueStmt*>(s)) {
         visitStmt(cs);
-    else if (auto* rs = dynamic_cast<ReturnStmt*>(s))
+    } else if (auto* rs = dynamic_cast<ReturnStmt*>(s)) {
         visitStmt(rs);
-    else if (auto* ds = dynamic_cast<DeclStmt*>(s))
+    } else if (auto* ds = dynamic_cast<DeclStmt*>(s)) {
         visitStmt(ds);
+    }
     UNREACHABLE();
 }
 
-void IRGenerator::visitStmt(ExpStmt* es) {
+void IRGenWorker::visitStmt(ExpStmt* es) {
     Exp* expr = es->getExp();
     exprValueEvaluator.evalRValue(expr);
 }
 
-void IRGenerator::visitStmt(BlockStmt* bs) {
+void IRGenWorker::visitStmt(BlockStmt* bs) {
     Block* block = bs->getBlock();
     visitBlock(block);
 }
 
-void IRGenerator::visitStmt(IfStmt* is) {
+void IRGenWorker::visitStmt(IfStmt* is) {
     Stmt* thenStmt = is->getThenStmt();
     Stmt* elseStmt = is->getElseStmt();
 
@@ -252,7 +305,7 @@ void IRGenerator::visitStmt(IfStmt* is) {
     builder.SetInsertPoint(endBB);
 }
 
-void IRGenerator::visitStmt(WhileStmt* ws) {
+void IRGenWorker::visitStmt(WhileStmt* ws) {
     Exp*  cond = ws->getCond();
     Stmt* stmt = ws->getStmt();
 
@@ -278,31 +331,36 @@ void IRGenerator::visitStmt(WhileStmt* ws) {
     builder.SetInsertPoint(endBB);
 }
 
-void IRGenerator::visitStmt(SwitchStmt*) {
+void IRGenWorker::visitStmt(SwitchStmt*) {
     // todo
 }
 
-void IRGenerator::visitStmt(BreakStmt* bs) {
+void IRGenWorker::visitStmt(BreakStmt* bs) {
     Stmt*           breakScope = NOT_NULL(bs->getTargetScope());
     ir::BasicBlock* breakBB    = continueTarget[breakScope];
     builder.CreateBr(breakBB);
 }
 
-void IRGenerator::visitStmt(ContinueStmt* cs) {
+void IRGenWorker::visitStmt(ContinueStmt* cs) {
     Stmt*           continueScope = NOT_NULL(cs->getTargetScope());
     ir::BasicBlock* continueBB    = continueTarget[continueScope];
     builder.CreateBr(continueBB);
 }
 
-void IRGenerator::visitStmt(ReturnStmt* rs) {
+void IRGenWorker::visitStmt(ReturnStmt* rs) {
     Exp*       retExpr = rs->getReturnExp();
     ir::Value* retVal  = exprValueEvaluator.evalRValue(retExpr).value;
     builder.CreateRet(retVal);
 }
 
-void IRGenerator::visitStmt(DeclStmt* ds) {
+void IRGenWorker::visitStmt(DeclStmt* ds) {
     for (Decl* decl : *ds) {
         VarDecl* vd = NOT_NULL(dynamic_cast<VarDecl*>(decl));
         visitLocalVarDecl(vd);
     }
+}
+
+unique_ptr<ir::Module> sysy::IRGenerator::operator()(CompUnit* cu) {
+    IRGenWorker worker(context);
+    return worker(cu);
 }
