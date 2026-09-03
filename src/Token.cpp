@@ -7,13 +7,41 @@
 using namespace sysy;
 
 int32_t Token::evaluateIntLiteral() const {
-    ASSERT(type == Type::INTCON);
+    switch (type) {
+        case Type::INTCON: {
+            int32_t result = 0;
+            for (char c : content) {
+                result = result * 10 + (c - '0');
+            }
+            return result;
+        }
+        case Type::CHARCON: {
+            if (content[1] == '\\') {
+                switch (content[2]) {
+                        // clang-format off
+                    case 'a': return static_cast<int32_t>('\a');
+                    case 'b': return static_cast<int32_t>('\b');
+                    case 'f': return static_cast<int32_t>('\f');
+                    case 'n': return static_cast<int32_t>('\n');
+                    case 'r': return static_cast<int32_t>('\r');
+                    case 't': return static_cast<int32_t>('\t');
+                    case 'v': return static_cast<int32_t>('\v');
+                    case '0': return static_cast<int32_t>('\0');
+                        // clang-format on
+                    case '\\':
+                    case '\'':
+                    case '\"':
+                    case '\?':
+                    default:
+                        return static_cast<int32_t>(content[2]);
+                }
+            } else {
+                return static_cast<int32_t>(content[1]);
+            }
+        }
 
-    int32_t result = 0;
-    for (char c : content) {
-        result = result * 10 + (c - '0');
+            DEFAULT_UNREACHABLE();
     }
-    return result;
 }
 
 std::string Token::evaluateStrLiteral() const {

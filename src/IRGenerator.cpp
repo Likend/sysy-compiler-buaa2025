@@ -263,8 +263,9 @@ void IRGenWorker::visitStmt(Stmt* s) {
 }
 
 void IRGenWorker::visitStmt(ExpStmt* es) {
-    Exp* expr = es->getExp();
-    exprValueEvaluator.evalRValue(expr);
+    for (Exp* expr : *es) {
+        exprValueEvaluator.evalRValue(expr);
+    }
 }
 
 void IRGenWorker::visitStmt(BlockStmt* bs) {

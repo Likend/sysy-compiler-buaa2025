@@ -25,7 +25,10 @@ struct ErrorInfo {
         TYPECHECK_SUBSCRIPT_VALUE       = 'C',
         TYPECHECK_SUBSCRIPT_NOT_INTEGER = 'D',
         TYPECHECK_INVALID_OPERANDS,
-        TYPECHECK_UNARY_EXPR
+        TYPECHECK_UNARY_EXPR,
+        PRINTF_INVALID_STRING,
+        PRINTF_MISSING_ARGS,
+        PRINTF_WRONG_FORMAT_CODE,
 
     };
     Type        type;

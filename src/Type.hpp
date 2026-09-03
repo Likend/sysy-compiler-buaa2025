@@ -60,6 +60,10 @@ class ArrayType : public Type {
     Type*  getBaseType() const { return baseType; }
     size_t getSize() const { return size; }
 
+    PointerType* decayToPointerType() const {
+        return PointerType::get(getBaseType());
+    }
+
     ir::ArrayType* toIr(ir::IRBuilder& builder) const override;
 };
 

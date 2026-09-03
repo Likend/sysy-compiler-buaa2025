@@ -158,13 +158,11 @@ class Stmt : public AstNode {
     Stmt(Token keyword) : AstNode(keyword) {}
 };
 
-class ExpStmt final : public Stmt {
-    Exp* exp;
-
+class ExpStmt final : public Stmt, public std::vector<Exp*> {
    public:
-    ExpStmt(Exp* exp) : Stmt(exp->getKeywordToken()), exp(exp) {}
-
-    Exp* getExp() const { return exp; }
+    ExpStmt(Exp* expr)
+        : Stmt(expr->getKeywordToken()), std::vector<Exp*>({expr}) {}
+    ExpStmt(Token keyword) : Stmt(keyword) {}
 };
 
 class BlockStmt final : public Stmt {
@@ -202,10 +200,11 @@ class WhileStmt final : public Stmt {
     void  setStmt(Stmt* stmt) { this->stmt = stmt; }
 };
 
+class IntLiteralExp;
 class CaseBranch final : public AstNode, public std::vector<Stmt*> {
    public:
     struct Case {
-        Token number;
+        IntLiteralExp* number;
     };
     struct Default {};
     using Tag = std::variant<Case, Default>;
@@ -267,8 +266,8 @@ class IntLiteralExp final : public Exp {
     std::int32_t value;
 
    public:
-    IntLiteralExp(Token intcon)
-        : Exp(intcon, Type::getIntType()), value(intcon.evaluateIntLiteral()) {}
+    IntLiteralExp(Token intcon, Type* intType)
+        : Exp(intcon, intType), value(intcon.evaluateIntLiteral()) {}
 
     Token        getValueToken() const { return getKeywordToken(); }
     std::int32_t getValue() const { return value; }
@@ -278,7 +277,9 @@ class StringLiteralExp final : public Exp {
     std::string value;
 
    public:
-    StringLiteralExp(Token strcon);
+    StringLiteralExp(Token strcon)
+        : StringLiteralExp(strcon, strcon.evaluateStrLiteral()) {}
+    StringLiteralExp(Token keyword, std::string value);
 
     Token              getValueToken() const { return getKeywordToken(); }
     const std::string& getValue() const { return value; }
@@ -294,7 +295,7 @@ class DeclRefExp final : public Exp {
     std::string_view getName() const { return getIdentifier().content; }
 
     Decl* getDecl() const { return decl; }
-    void  LinkDecl(Decl* decl) { this->decl = decl; }
+    void  LinkDecl(Decl* decl);
     bool  isLinkedDecl() const { return decl != nullptr; }
 };
 
@@ -351,6 +352,8 @@ class FuncCallExp final : public Exp {
     // clang-format on
 
     void params_push_back(Exp* exp) { paramsLs.push_back(NOT_NULL(exp)); }
+    /// Raise error when param mismatch
+    void EndParams();
 };
 
 class ArrayAccessExp final : public Exp {

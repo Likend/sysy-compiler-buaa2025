@@ -323,7 +323,7 @@ ASSIGN(DECL, OR(n(CONST_DECL), n(VAR_DECL)));
 DEFINE(CONST_DECL, CONCAT(t(CONSTTK), n(BTYPE), n(CONST_DEF),
                           SEVERAL(CONCAT(t(COMMA), n(CONST_DEF))),
                           tr(SEMICN, MISSING_SEMICOLON)));
-DEFINE(BTYPE, OR(t(INTTK), t(CHARTK)));
+ASSIGN(BTYPE, OR(t(INTTK), t(CHARTK)));
 DEFINE(CONST_DEF, CONCAT(t(IDENFR),
                          OPTIONAL(CONCAT(t(LBRACK), n(CONST_EXP),
                                          tr(RBRACK, MISSING_RBRACKET))),

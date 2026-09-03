@@ -93,7 +93,7 @@ class CSTVisitWorker {
     CaseBranch*      visitCaseBranch(const CSTNode&);
     Exp*             visitExp(const CSTNode&);
     Exp*             visitCond(const CSTNode&);
-    Exp*             visitLVal(const CSTNode&);
+    Exp*             visitLVal(const CSTNode&, bool writeConstCheck = false);
     Exp*             visitPrimaryExp(const CSTNode&);
     Exp*             visitUnaryExp(const CSTNode&);
     Exp*             visitMulExp(const CSTNode&);
@@ -102,7 +102,7 @@ class CSTVisitWorker {
     Exp*             visitEqExp(const CSTNode&);
     Exp*             visitLandExp(const CSTNode&);
     Exp*             visitLorExp(const CSTNode&);
-    Token            visitNumber(const CSTNode&);
+    IntLiteralExp*   visitNumber(const CSTNode&);
     Type*            visitBType(const CSTNode&);
 
     // Helper function
@@ -125,18 +125,27 @@ class CSTVisitWorker {
 
     std::stack<Stmt*> breakableScope;
     std::stack<Stmt*> continuableScope;
+
+    FuncDecl* builtinPutStr;
+    FuncDecl* builtinPutChar;
+    FuncDecl* builtinPutInt;
 };
 }  // namespace
 
 using CstNodePtr = std::unique_ptr<CSTNode>;
 
-Token CSTVisitWorker::visitNumber(const CSTNode& node) {
+IntLiteralExp* CSTVisitWorker::visitNumber(const CSTNode& node) {
     ASSERT_AST_TYPE(NUMBER, node);
-    return node[Token::Type::INTCON];
+    if (const Token* intcon = node.get(Token::Type::INTCON)) {
+        return ctx.Make<IntLiteralExp>(*intcon, Type::getIntType());
+    } else if (const Token* charcon = node.get(Token::Type::CHARCON)) {
+        return ctx.Make<IntLiteralExp>(*charcon, Type::getCharType());
+    } else {
+        UNREACHABLE();
+    }
 }
 
 Type* CSTVisitWorker::visitBType(const CSTNode& node) {
-    ASSERT_AST_TYPE(BTYPE, node);
     if (node.get(Token::Type::INTTK)) {
         return Type::getIntType();
     } else if (node.get(Token::Type::CHARTK)) {
@@ -158,7 +167,7 @@ Exp* CSTVisitWorker::visitPrimaryExp(const CSTNode& node) {
                                             ImplicitCastExpr::LValueToRValue);
         return e;
     } else if (const CSTNode* number = node.get(CSTNode::Type::NUMBER)) {
-        return ctx.Make<IntLiteralExp>(visitNumber(*number));
+        return visitNumber(*number);
     } else {
         UNREACHABLE();
     }
@@ -175,15 +184,31 @@ Exp* CSTVisitWorker::visitUnaryExp(const CSTNode& node) {
     } else if (const Token* ident = node.get(Token::Type::IDENFR)) {
         auto* funcDeclRef = ctx.Make<DeclRefExp>(*ident);
         funcDeclRef->LinkDecl(FindDecl(*ident));
-        auto* funcCallExp = ctx.Make<FuncCallExp>(funcDeclRef);
+        Exp* funcPointer;
+        if (dynamic_cast<PointerType*>(funcDeclRef->getType()) == nullptr) {
+            funcPointer = ctx.Make<ImplicitCastExpr>(
+                funcDeclRef, PointerType::get(funcDeclRef->getType()),
+                ImplicitCastExpr::FunctionToPointerDecay);
+        } else {
+            funcPointer = funcDeclRef;
+        }
+
+        auto* funcCallExp = ctx.Make<FuncCallExp>(funcPointer);
         // 处理函数参数
         if (const CSTNode* funcRParams =
                 node.get(CSTNode::Type::FUNC_RPARAMS)) {
             for (const CSTNode& exp :
                  funcRParams->equal_range(CSTNode::Type::EXP)) {
-                funcCallExp->params_push_back(visitExp(exp));
+                Exp* arg = visitExp(exp);
+                if (auto* aty = dynamic_cast<ArrayType*>(arg)) {
+                    arg = ctx.Make<ImplicitCastExpr>(
+                        arg, aty->decayToPointerType(),
+                        ImplicitCastExpr::ArrayToPointerDecay);
+                }
+                funcCallExp->params_push_back(arg);
             }
         }
+        funcCallExp->EndParams();
         return funcCallExp;
     } else if (const CSTNode* op = node.get(CSTNode::Type::UNARY_OP)) {
         const auto&    opToken  = std::get<Token>(*op->begin());
@@ -196,24 +221,30 @@ Exp* CSTVisitWorker::visitUnaryExp(const CSTNode& node) {
 
 // 左值表达式
 // LVal -> Ident ['[' Exp ']']
-Exp* CSTVisitWorker::visitLVal(const CSTNode& node) {
+Exp* CSTVisitWorker::visitLVal(const CSTNode& node, bool writeConstCheck) {
     ASSERT_AST_TYPE(L_VAL, node);
 
     Token ident   = node[Token::Type::IDENFR];
+    auto* decl    = NOT_NULL(dynamic_cast<VarDecl*>(FindDecl(ident)));
     auto* refExpr = ctx.Make<DeclRefExp>(ident);
-    refExpr->LinkDecl(FindDecl(ident));
-    Exp* e = refExpr;
+    refExpr->LinkDecl(decl);
+    Exp* expr = refExpr;
 
-    if (const CSTNode* exp = node.get(CSTNode::Type::EXP)) {
-        Token lbrackToken = node[Token::Type::LBRACK];
-        if (auto* arrTy = dynamic_cast<ArrayType*>(e->getType())) {
-            auto* pTy = PointerType::get(arrTy->getBaseType());
-            e         = ctx.Make<ImplicitCastExpr>(
-                e, pTy, ImplicitCastExpr::ArrayToPointerDecay);
-        }
-        e = ctx.Make<ArrayAccessExp>(lbrackToken, e, visitExp(*exp));
+    if (writeConstCheck && decl->isConst()) {
+        reportError(ErrorInfo::Type::CONST_ASSIGNMENT, ident,
+                    "LVal cannot be const");
     }
-    return e;
+
+    if (const CSTNode* exprNode = node.get(CSTNode::Type::EXP)) {
+        Token lbrackToken = node[Token::Type::LBRACK];
+        if (auto* arrTy = dynamic_cast<ArrayType*>(expr->getType())) {
+            expr = ctx.Make<ImplicitCastExpr>(
+                expr, arrTy->decayToPointerType(),
+                ImplicitCastExpr::ArrayToPointerDecay);
+        }
+        expr = ctx.Make<ArrayAccessExp>(lbrackToken, expr, visitExp(*exprNode));
+    }
+    return expr;
 }
 
 Exp* CSTVisitWorker::visitBinExp(
@@ -338,9 +369,9 @@ Stmt* CSTVisitWorker::visitStmt(const CSTNode& node) {
 
 Stmt* CSTVisitWorker::visitAssignStmt(const CSTNode& node) {
     Token          assignToken = node[Token::Type::ASSIGN];
-    const auto&    lvalNode    = std::get<CstNodePtr>(*node.begin());
+    const CSTNode& lvalNode    = node[CSTNode::Type::L_VAL];
     const CSTNode& expNode     = node[CSTNode::Type::EXP];
-    Exp*           lhsExp      = visitLVal(*lvalNode);
+    Exp*           lhsExp      = visitLVal(lvalNode, /*writeConstCheck=*/true);
     Exp*           rhsExp      = visitExp(expNode);
     Exp* assignExp = ctx.Make<BinaryOpExp>(assignToken, lhsExp, rhsExp);
     return ctx.Make<ExpStmt>(assignExp);
@@ -472,19 +503,87 @@ Stmt* CSTVisitWorker::visitContinueStmt(const CSTNode& node) {
 // 'printf''('StringConst {','Exp}')'';'
 Stmt* CSTVisitWorker::visitPrintfStmt(const CSTNode& node) {
     Token printfToken = node[Token::Type::PRINTFTK];
-    auto* printfRef   = ctx.Make<DeclRefExp>(printfToken);
-    auto* callExp     = ctx.Make<FuncCallExp>(printfRef);
+    Token strcon      = node[Token::Type::STRCON];
 
-    Token strcon    = node[Token::Type::STRCON];
-    auto* strconExp = ctx.Make<StringLiteralExp>(strcon);
-    callExp->params_push_back(strconExp);
+    auto* ret = ctx.Make<ExpStmt>(printfToken);
+
+    auto emitCall = [&](FuncDecl* fd, Exp* exp) {
+        auto* funcRef = ctx.Make<DeclRefExp>(printfToken);
+        funcRef->LinkDecl(fd);
+        auto* funcPointer = ctx.Make<ImplicitCastExpr>(
+            funcRef, PointerType::get(funcRef->getType()),
+            ImplicitCastExpr::FunctionToPointerDecay);
+        auto* callExp = ctx.Make<FuncCallExp>(funcPointer);
+        if (auto* aty = dynamic_cast<ArrayType*>(exp->getType())) {
+            exp = ctx.Make<ImplicitCastExpr>(
+                exp, aty->decayToPointerType(),
+                ImplicitCastExpr::ArrayToPointerDecay);
+        }
+        callExp->params_push_back(exp);
+        callExp->EndParams();
+        ret->push_back(callExp);
+    };
+
+    std::string strLiteral = strcon.evaluateStrLiteral();
+    std::string buffer;
 
     auto expRange = node.equal_range(CSTNode::Type::EXP);
-    for (const auto& exp : expRange) {
-        callExp->params_push_back(visitExp(exp));
-    }
+    auto expIt    = expRange.begin();
 
-    return ctx.Make<ExpStmt>(callExp);
+    auto getExp = [&]() -> Exp* {
+        if (expIt == expRange.end()) return nullptr;
+        return visitExp(*(expIt++));
+    };
+
+    auto strIt = strLiteral.begin();
+    while (strIt != strLiteral.end()) {
+        char c = *strIt;
+        ++strIt;
+        if (c != '%') {
+            buffer.push_back(c);
+            continue;
+        }
+        // c == '%'
+        if (!buffer.empty()) {
+            auto* str = ctx.Make<StringLiteralExp>(strcon, std::move(buffer));
+            buffer.clear();  // buffer consumed
+            emitCall(builtinPutStr, str);
+        }
+
+        if (strIt == strLiteral.end()) {
+            reportError(ErrorInfo::Type ::PRINTF_INVALID_STRING, strcon,
+                        "Expect char after '%'");
+            goto end;
+        }
+        Exp* exp = getExp();
+        if (exp == nullptr) {
+            reportError(ErrorInfo::Type ::PRINTF_MISSING_ARGS, printfToken,
+                        "Missing argument");
+            continue;
+        }
+        char      op = *strIt;
+        FuncDecl* func;
+        switch (op) {
+            case 'd':
+                func = builtinPutInt;
+                break;
+            case 'c':
+                func = builtinPutChar;
+                break;
+            case 's':
+                func = builtinPutStr;
+                break;
+            default:
+                std::stringstream ss;
+                ss << "printf encounter unexpeted format code '" << op << '\'';
+                reportError(ErrorInfo::Type::PRINTF_WRONG_FORMAT_CODE, strcon,
+                            ss.str());
+                continue;
+        }
+        emitCall(func, exp);
+    }
+end:
+    return ret;
 }
 
 // 语句块 Block -> '{' { Decl | Stmt } '}'
@@ -495,19 +594,22 @@ Block* CSTVisitWorker::visitBlock(const CSTNode& node) {
 
     ++it;
     for (; it != node.end(); ++it) {
-        if (const auto& itemNode = std::get<CstNodePtr>(*it)) {
-            switch (itemNode->type) {
-                case CSTNode::Type::DECL: {
-                    Token firstToken = *NOT_NULL(itemNode->firstToken());
+        if (const auto* itemNode = std::get_if<CstNodePtr>(&*it)) {
+            switch ((*itemNode)->type) {
+                // DECL is directly assign to CONST_DECL | VAR_DECL
+                // case CSTNode::Type::DECL:
+                case CSTNode::Type::CONST_DECL:
+                case CSTNode::Type::VAR_DECL: {
+                    Token firstToken = *NOT_NULL((*itemNode)->firstToken());
                     auto* declStmt   = ctx.Make<DeclStmt>(firstToken);
-                    for (auto& varDecl : visitVarDecl(*itemNode)) {
+                    for (auto& varDecl : visitVarDecl(**itemNode)) {
                         declStmt->push_back(&varDecl);
                     }
                     block->push_back(declStmt);
                     break;
                 }
                 case CSTNode::Type::STMT: {
-                    auto* stmt = visitStmt(*itemNode);
+                    auto* stmt = visitStmt(**itemNode);
                     if (stmt) block->push_back(stmt);
                     break;
                 }
@@ -543,7 +645,7 @@ CSTVisitWorker::VarDeclGenerator CSTVisitWorker::visitVarDecl(
     bool isConst  = (node.get(Token::Type::CONSTTK) != nullptr);
     bool isStatic = (node.get(Token::Type::STATICTK) != nullptr);
 
-    Type* type = visitBType(node[CSTNode::Type::BTYPE]);
+    Type* type = visitBType(node);
 
     auto defRange = node.equal_range(isConst ? CSTNode::Type::CONST_DEF
                                              : CSTNode::Type::VAR_DEF);
@@ -585,7 +687,7 @@ VarDecl* CSTVisitWorker::tansformVarDecl(const CSTNode& def, bool isConst,
 // FuncDef -> FuncType Ident '(' [FuncFParams] ')' Block
 // 主函数定义
 // MainFuncDef -> 'int' 'main' '(' ')' Block
-// FuncType -> 'int' | 'void'
+// FuncType -> BType | 'void'
 // 函数形参表 FuncFParams -> FuncFParam { ',' FuncFParam }
 // 函数形参 FuncFParam -> BType Ident ['[' ']']
 FuncDecl* CSTVisitWorker::visitFuncDecl(const CSTNode& node) {
@@ -600,23 +702,19 @@ FuncDecl* CSTVisitWorker::visitFuncDecl(const CSTNode& node) {
         returnType = Type::getIntType();
     } else if (node.type == CSTNode::Type::FUNC_DEF) {
         const CSTNode& returnTypeNode = node[CSTNode::Type::FUNC_TYPE];
-        if (returnTypeNode.get(Token::Type::INTTK)) {
-            returnType = Type::getIntType();
-        } else if (returnTypeNode.get(Token::Type::CHARTK)) {
-            returnType = Type::getCharType();
-        } else if (returnTypeNode.get(Token::Type::VOIDTK)) {
+        if (returnTypeNode.get(Token::Type::VOIDTK)) {
             returnType = Type::getVoidType();
         } else {
-            UNREACHABLE();
+            returnType = visitBType(returnTypeNode);
         }
     }
 
     // Parse identifier
     Token identifier;
     if (node.type == CSTNode::Type::MAIN_FUNC_DEF) {
-        identifier = node[Token::Type::IDENFR];
-    } else if (node.type == CSTNode::Type::FUNC_DEF) {
         identifier = node[Token::Type::MAINTK];
+    } else if (node.type == CSTNode::Type::FUNC_DEF) {
+        identifier = node[Token::Type::IDENFR];
     }
 
     auto* funcDecl = ctx.Make<FuncDecl>(returnType, identifier);
@@ -628,7 +726,7 @@ FuncDecl* CSTVisitWorker::visitFuncDecl(const CSTNode& node) {
     if (const auto* params = node.get(CSTNode::Type::FUNC_PARAMS)) {
         for (const auto& param :
              params->equal_range(CSTNode::Type::FUNC_PARAM)) {
-            Type* type      = visitBType(param[CSTNode::Type::BTYPE]);
+            Type* type      = visitBType(param);
             Token ident     = param[Token::Type::IDENFR];
             auto* paramDecl = ctx.Make<VarDecl>(type, ident);
 
@@ -639,6 +737,7 @@ FuncDecl* CSTVisitWorker::visitFuncDecl(const CSTNode& node) {
             RegistSymbol(ident, paramDecl);
         }
     }
+    funcDecl->EndParams();
 
     // Parse block
     Block* block = visitBlock(node[CSTNode::Type::BLOCK]);
@@ -679,23 +778,26 @@ CompUnit* CSTVisitWorker::visitCompUnit(const CSTNode& node) {
 }
 
 void CSTVisitWorker::DefineBuiltinDecl(CompUnit* cu) {
-    // declare i32 @getint()          ; 读取一个整数
-    cu->push_back(BuildBuiltinFuncDecl("getint", Type::getIntType(), {}));
-    // declare i32 @getchar()
-    cu->push_back(BuildBuiltinFuncDecl("getchar", Type::getIntType(), {}));
-    // declare i32 @getarray(i32*)
-    cu->push_back(BuildBuiltinFuncDecl("getarray", Type::getIntType(),
-                                       {PointerType::get(Type::getIntType())}));
-    // declare void @putint(i32)      ; 输出一个整数
-    cu->push_back(BuildBuiltinFuncDecl("putint", Type::getVoidType(),
-                                       {Type::getIntType()}));
-    // declare void @putch(i32)       ; 输出一个字符
-    cu->push_back(BuildBuiltinFuncDecl("putch", Type::getVoidType(),
-                                       {Type::getIntType()}));
-    // declare void @putstr(i8*)       ; 输出字符串
-    cu->push_back(
-        BuildBuiltinFuncDecl("putstr", Type::getVoidType(),
-                             {PointerType::get(Type::getCharType())}));
+    Type* charPointer = PointerType::get(Type::getCharType());
+    // int get_int();
+    cu->push_back(BuildBuiltinFuncDecl("get_int", Type::getIntType(), {}));
+    // char get_char();
+    cu->push_back(BuildBuiltinFuncDecl("get_char", Type::getIntType(), {}));
+    // void get_string(char* buffer, int max_len);
+    cu->push_back(BuildBuiltinFuncDecl("get_string", Type::getVoidType(),
+                                       {charPointer, Type::getIntType()}));
+    // void put_int(int a);
+    builtinPutInt = BuildBuiltinFuncDecl("put_int", Type::getVoidType(),
+                                         {Type::getIntType()});
+    cu->push_back(builtinPutInt);
+    // void put_char(char a);
+    builtinPutChar = BuildBuiltinFuncDecl("put_char", Type::getVoidType(),
+                                          {Type::getCharType()});
+    cu->push_back(builtinPutChar);
+    // void put_str(char *str);
+    builtinPutStr =
+        BuildBuiltinFuncDecl("put_str", Type::getVoidType(), {charPointer});
+    cu->push_back(builtinPutStr);
 }
 
 FuncDecl* CSTVisitWorker::BuildBuiltinFuncDecl(
@@ -734,7 +836,7 @@ Decl* CSTVisitWorker::FindDecl(Token identifier) {
     return nullptr;
 }
 
-CompUnit* sysy::CSTVisitor::operator()(const CSTNode& node) {
+CompUnit* CSTVisitor::operator()(const CSTNode& node) {
     CSTVisitWorker worker(ctx);
     return worker(node);
 }
