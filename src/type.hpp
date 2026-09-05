@@ -15,7 +15,73 @@ class LLVMContext;
 }  // namespace ir
 
 namespace sysy {
-class Type {
+class Type;
+
+/// Qualified type
+class QualType {
+    enum Qualifiers : uintptr_t {
+        None     = 0,
+        Const    = 1 << 0,  // const qualifier store in lowest bit
+        QualMask = 1 << 0,
+        PtrMask  = ~QualMask
+    };
+
+   public:
+    QualType() : value(0) {}
+
+    QualType(Type* type) {
+        value = reinterpret_cast<std::uintptr_t>(type);
+        ASSERT_WITH((value & QualMask) == 0,
+                    "Type pointer is not properly aligned!");
+    }
+
+    QualType(const QualType& other)            = default;
+    QualType& operator=(const QualType& other) = default;
+
+    Type* getType() const { return reinterpret_cast<Type*>(value & PtrMask); }
+    bool  isConstQualified() const { return (value & Const) != 0; }
+
+    /// Return a new QualType that remove all qualifiers
+    QualType getUnqualifiedType() const {
+        QualType type = *this;
+        type.removeConst();
+        return type;
+    }
+    /// Return a new QualType with const qualifier
+    QualType withConst() const {
+        QualType type = *this;
+        type.addConst();
+        return type;
+    }
+
+    void addConst() { value |= Const; }
+    void removeConst() { value &= ~Const; }
+
+    Type* operator->() const { return getType(); }
+    Type& operator*() const { return *getType(); }
+
+    bool operator==(QualType other) const { return value == other.value; }
+    bool operator!=(QualType other) const { return value != other.value; }
+
+    bool isNull() const { return getType() == nullptr; }
+
+   private:
+    friend struct std::hash<QualType>;
+
+    std::uintptr_t value;
+};
+}  // namespace sysy
+
+template <>
+struct std::hash<sysy::QualType> {
+    size_t operator()(sysy::QualType type) const {
+        return static_cast<size_t>(type.value);
+    }
+};
+
+namespace sysy {
+/// Types are immutable once created
+class alignas(8) Type {
    public:
     virtual ~Type() = default;
 
@@ -36,29 +102,31 @@ class Type {
 };
 
 class PointerType : public Type {
-    Type* pointeeType;
+    // Types are constant once allocated
+    const QualType pointeeType;
 
-    PointerType(Type* baseType) : pointeeType(NOT_NULL(baseType)) {}
+    PointerType(QualType baseType) : pointeeType(baseType) {}
 
    public:
-    static PointerType* get(Type* baseType);
+    static PointerType* get(QualType baseType);
 
-    Type* getPointeeType() const { return pointeeType; }
+    QualType getPointeeType() const { return pointeeType; }
 
     ir::PointerType* toIr(ir::IRBuilder& builder) const override;
 };
 
 class ArrayType : public Type {
-    Type*  baseType;
-    size_t size;
+    const QualType baseType;
+    const size_t   size;
 
-    ArrayType(Type* baseType, size_t size) : baseType(baseType), size(size) {}
+    ArrayType(QualType baseType, size_t size)
+        : baseType(baseType), size(size) {}
 
    public:
-    static ArrayType* get(Type* baseType, size_t size);
+    static ArrayType* get(QualType baseType, size_t size);
 
-    Type*  getBaseType() const { return baseType; }
-    size_t getSize() const { return size; }
+    QualType getBaseType() const { return baseType; }
+    size_t   getSize() const { return size; }
 
     PointerType* decayToPointerType() const {
         return PointerType::get(getBaseType());
@@ -68,21 +136,22 @@ class ArrayType : public Type {
 };
 
 class FunctionType : public Type {
-    Type*             returnType;
-    ConstArray<Type*> paramTypes;
+    const QualType             returnType;
+    const ConstArray<QualType> paramTypes;
 
-    FunctionType(Type* returnType, ConstArray<Type*> paramTypes)
+    FunctionType(QualType returnType, ConstArray<QualType> paramTypes)
         : returnType(returnType), paramTypes(std::move(paramTypes)) {}
 
    public:
-    static FunctionType* get(Type*                     returnType,
-                             const std::vector<Type*>& paramTypes);
-    static FunctionType* get(Type* returnType, ConstArray<Type*> paramTypes);
+    static FunctionType* get(QualType                     returnType,
+                             const std::vector<QualType>& paramTypes);
+    static FunctionType* get(QualType             returnType,
+                             ConstArray<QualType> paramTypes);
 
-    Type* getReturnType() const { return returnType; }
-    Type* getParamType(size_t i) const { return paramTypes[i]; }
+    QualType getReturnType() const { return returnType; }
+    QualType getParamType(size_t i) const { return paramTypes[i]; }
 
-    using param_iterator = Type**;
+    using param_iterator = QualType*;
     using param_range    = iterator_range<param_iterator>;
     param_iterator params_begin() const { return paramTypes.begin(); }
     param_iterator params_end() const { return paramTypes.end(); }
@@ -92,4 +161,5 @@ class FunctionType : public Type {
 };
 
 std::ostream& operator<<(std::ostream&, Type*);
+std::ostream& operator<<(std::ostream&, QualType);
 }  // namespace sysy

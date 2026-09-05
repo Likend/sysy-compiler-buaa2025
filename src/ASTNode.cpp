@@ -16,18 +16,18 @@ using namespace sysy;
 StringLiteralExp::StringLiteralExp(Token keyword, std::string value)
     : Exp(keyword), value(std::move(value)) {
     size_t size = this->value.size() + 1;
-    setType(ArrayType::get(Type::getCharType(), size));
+    setQualType(ArrayType::get(Type::getCharType(), size));
 }
 
 DeclRefExp::DeclRefExp(Token identifier, Decl* decl) : Exp(identifier) {
     ASSERT(identifier.type == Token::Type::IDENFR ||
            identifier.type == Token::Type::PRINTFTK);
-    if (decl) setType(decl->getType());
+    if (decl) setQualType(decl->getQualType());
 }
 
 void DeclRefExp::LinkDecl(Decl* decl) {
     this->decl = NOT_NULL(decl);
-    setType(decl->getType());
+    setQualType(decl->getQualType());
 }
 
 std::optional<size_t> VarDecl::getArraySize() {
@@ -39,42 +39,43 @@ std::optional<size_t> VarDecl::getArraySize() {
 void VarDecl::setArray(Exp* arraySize) {
     NOT_NULL(arraySize);
 
-    Type* baseType = getType();
+    QualType baseType = getQualType();
 
     auto result = ExprConstEvaluator{}(arraySize);
     if (result) {
         auto size = result.getSuccess().Val;
         if (size > 0) {
-            setType(ArrayType::get(baseType, size));
+            setQualType(ArrayType::get(baseType, size));
             return;
         }
-        // 不正确的数组大小
+        // TODO error 不正确的数组大小
     }
-    // 数组大小编译期不可知
+    // TODO error 数组大小编译期不可知
 }
 
 void VarDecl::setPointer() {
-    Type* type = getType();
-    type       = PointerType::get(type);
-    setType(type);
+    QualType type = getQualType();
+    type          = PointerType::get(type);
+    setQualType(type);
 }
 
 void FuncDecl::EndParams() {
-    ConstArray<Type*> paramTypes(paramsLs.size());
+    ConstArray<QualType> paramTypes(paramsLs.size());
     std::transform(paramsLs.begin(), paramsLs.end(), paramTypes.begin(),
-                   [](VarDecl* vd) { return vd->getType(); });
+                   [](VarDecl* vd) { return vd->getQualType(); });
 
-    Type* type = Decl::getType();  // return type
-    type       = FunctionType::get(type, std::move(paramTypes));
-    setType(type);
+    QualType type = Decl::getQualType();  // return type
+    type          = FunctionType::get(type, std::move(paramTypes));
+    setQualType(type);
 }
 
 FuncCallExp::FuncCallExp(Exp* func)
     : Exp(NOT_NULL(func)->getKeywordToken()), func(func) {
-    Type* type = func->getType();
-    if (auto* pTy = dynamic_cast<PointerType*>(type)) {
-        if (auto* fTy = dynamic_cast<FunctionType*>(pTy->getPointeeType())) {
-            setType(fTy->getReturnType());
+    QualType type = func->getQualType();
+    if (auto* pTy = dynamic_cast<PointerType*>(type.getType())) {
+        if (auto* fTy =
+                dynamic_cast<FunctionType*>(pTy->getPointeeType().getType())) {
+            setQualType(fTy->getReturnType().getUnqualifiedType());
             return;
         }
     }
@@ -86,12 +87,12 @@ FuncCallExp::FuncCallExp(Exp* func)
 }
 
 void FuncCallExp::EndParams() {
-    auto* funcType = NOT_NULL(dynamic_cast<PointerType*>(func->getType()));
-    auto* functionType =
-        NOT_NULL(dynamic_cast<FunctionType*>(funcType->getPointeeType()));
+    auto* funcType     = NOT_NULL(dynamic_cast<PointerType*>(func->getType()));
+    auto* functionType = NOT_NULL(
+        dynamic_cast<FunctionType*>(funcType->getPointeeType().getType()));
 
     size_t expected = 0;
-    for ([[maybe_unused]] auto* ignored : functionType->params()) ++expected;
+    for ([[maybe_unused]] QualType param : functionType->params()) ++expected;
 
     if (expected != paramsLs.size()) {
         std::stringstream ss;
@@ -104,7 +105,8 @@ void FuncCallExp::EndParams() {
 
     size_t index = 0;
     for (auto* param : paramsLs) {
-        Type* expectedType = functionType->getParamType(index);
+        // TODO const 限定
+        Type* expectedType = functionType->getParamType(index).getType();
         Type* actualType   = param->getType();
         if (expectedType != actualType) {
             std::stringstream ss;
@@ -121,19 +123,19 @@ ArrayAccessExp::ArrayAccessExp(Token lbrack, Exp* base, Exp* index)
     : Exp(lbrack), base(NOT_NULL(base)), index(NOT_NULL(index)) {
     // Evaluate type
     if (auto* pty = dynamic_cast<PointerType*>(base->getType())) {
-        if (index->getType()->isIntType()) {
-            Type* type = pty->getPointeeType();
-            setType(type);
+        if (index->getQualType()->isIntType()) {
+            QualType type = pty->getPointeeType();
+            setQualType(type);
         } else {
             std::stringstream ss;
-            ss << "Array subscript with type '" << index->getType()
+            ss << "Array subscript with type '" << index->getQualType()
                << "' is not an intege";
             reportError(ErrorInfo::Type ::TYPECHECK_SUBSCRIPT_NOT_INTEGER,
                         lbrack, ss.str());
         }
     } else {
         std::stringstream ss;
-        ss << "Subscripted object type '" << base->getType()
+        ss << "Subscripted object type '" << base->getQualType()
            << "' is not a array or poitner";
         reportError(ErrorInfo::Type::TYPECHECK_SUBSCRIPT_VALUE, lbrack,
                     ss.str());
@@ -142,12 +144,12 @@ ArrayAccessExp::ArrayAccessExp(Token lbrack, Exp* base, Exp* index)
 
 BinaryOpExp::BinaryOpExp(Token opToken, Exp* lhs, Exp* rhs)
     : Exp(opToken), lhs(NOT_NULL(lhs)), rhs(NOT_NULL(rhs)) {
-    Type* lTy = lhs->getType();
-    Type* rTy = rhs->getType();
+    QualType lTy = lhs->getQualType();
+    QualType rTy = rhs->getQualType();
     if (lTy->isIntType() && rTy->isIntType()) {
-        setType(Type::getIntType());
+        setQualType(Type::getIntType());
     } else if (lTy->isCharType() && rTy->isCharType()) {
-        setType(Type::getCharType());
+        setQualType(Type::getCharType());
     } else {
         // Default type is ErrorType
         std::stringstream ss;
@@ -156,13 +158,20 @@ BinaryOpExp::BinaryOpExp(Token opToken, Exp* lhs, Exp* rhs)
         reportError(ErrorInfo::Type::TYPECHECK_INVALID_OPERANDS, opToken,
                     ss.str());
     }
+
+    if (getOperator() == Op::ASSIGN) {
+        if (lTy.isConstQualified()) {
+            reportError(ErrorInfo::Type::CONST_ASSIGNMENT, opToken,
+                        "cannot assign to const value");
+        }
+    }
 }
 
 UnaryOpExp::UnaryOpExp(Token opToken, Exp* expr)
     : Exp(opToken), expr(NOT_NULL(expr)) {
-    Type* type = expr->getType();
+    QualType type = expr->getQualType().getUnqualifiedType();
     if (type->isIntType()) {
-        setType(type);
+        setQualType(type);
     } else {
         std::stringstream ss;
         ss << "Invalid argument type '" << type

@@ -49,7 +49,7 @@ class ExprConstEvaluator {
     result eval(IntLiteralExp*, AccessPath);
     result eval(StringLiteralExp*, AccessPath);
     result eval(DeclRefExp*, AccessPath);
-    result eval(ImplicitCastExpr*, AccessPath);
+    result eval(CastExpr*, AccessPath);
     result eval(FuncCallExp*, AccessPath);
     result eval(ArrayAccessExp*, AccessPath);
     result eval(BinaryOpExp*, AccessPath);
@@ -71,7 +71,7 @@ class ExprValueEvaluator {
     result evalRValue(Exp*);
     result evalRValue(IntLiteralExp*);
     result evalRValue(StringLiteralExp*);
-    result evalRValue(ImplicitCastExpr*);
+    result evalRValue(CastExpr*);
     result evalRValue(FuncCallExp*);
     result evalRValue(DeclRefExp*);
     result evalRValue(ArrayAccessExp*);

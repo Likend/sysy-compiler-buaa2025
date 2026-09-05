@@ -30,16 +30,18 @@ class AstNode {
 class Stmt;
 class Decl;
 class Exp : public AstNode {
-    Type* type;
+    QualType type;
 
    public:
-    Exp(Token keyword, Type* type = Type::getErrorType())
+    Exp(Token keyword, QualType type = Type::getErrorType())
         : AstNode(keyword), type(type) {}
 
-    Type* getType() const { return type; }
+    QualType       getQualType() { return type; }
+    const QualType getQualType() const { return type; }
+    Type*          getType() const { return type.getType(); }
 
    protected:
-    void setType(Type* type) { this->type = type; }
+    void setQualType(QualType type) { this->type = type; }
 };
 
 class CompUnit final : public AstNode, public std::vector<Decl*> {
@@ -53,18 +55,20 @@ class Block final : public AstNode, public std::vector<Stmt*> {
 };
 
 class Decl : public AstNode {
-    Type* type;
+    QualType type;
 
    public:
-    Decl(Token identifier, Type* type = Type::getErrorType())
+    Decl(Token identifier, QualType type = Type::getErrorType())
         : AstNode(identifier), type(type) {}
 
     Token            getIdentifier() const { return getKeywordToken(); }
     std::string_view getName() const { return getIdentifier().content; }
-    Type*            getType() const { return type; }
+    QualType         getQualType() { return type; }
+    const QualType   getQualType() const { return type; }
+    Type*            getType() const { return type.getType(); }
 
    protected:
-    void setType(Type* type) { this->type = type; }
+    void setQualType(QualType type) { this->type = type; }
 };
 
 class VarDecl final : public Decl {
@@ -80,14 +84,14 @@ class VarDecl final : public Decl {
     std::vector<Exp*> initLs;
 
    public:
-    VarDecl(Type* type, Token identifier) : Decl(identifier, type) {}
+    VarDecl(QualType type, Token identifier) : Decl(identifier, type) {}
 
     std::optional<size_t> getArraySize();
 
     bool isConst() const { return flags[DECL_CONST_FLAG]; }
     bool isStatic() const { return flags[DECL_STATIC_FLAG]; }
-    bool isArray() const { return getType()->isArrayType(); }
-    bool isPointer() const { return getType()->isPointerType(); }
+    bool isArray() const { return getQualType()->isArrayType(); }
+    bool isPointer() const { return getQualType()->isPointerType(); }
     bool isInvalid() const { return flags[DECL_INVALID_FLAG]; }
 
     void setConst() { flags[DECL_CONST_FLAG] = true; }
@@ -121,15 +125,16 @@ class FuncDecl final : public Decl {
     Block*                block;  // nullable
 
    public:
-    FuncDecl(Type* returnType, Token identifier, Block* block = nullptr)
+    FuncDecl(QualType returnType, Token identifier, Block* block = nullptr)
         : Decl(identifier, returnType), block(block) {}
 
     FunctionType* getType() const {
-        return NOT_NULL(dynamic_cast<FunctionType*>(Decl::getType()));
+        return NOT_NULL(
+            dynamic_cast<FunctionType*>(Decl::getQualType().getType()));
     }
-    Type*  getReturnType() const { return getType()->getReturnType(); }
-    bool   hasImplementation() const { return block != nullptr; }
-    Block* getBlock() const { return block; }  // nullable
+    QualType getReturnType() const { return getType()->getReturnType(); }
+    bool     hasImplementation() const { return block != nullptr; }
+    Block*   getBlock() const { return block; }  // nullable
 
     void setBlock(Block* block) { this->block = block; }
 
@@ -299,13 +304,13 @@ class DeclRefExp final : public Exp {
     bool  isLinkedDecl() const { return decl != nullptr; }
 };
 
-class ImplicitCastExpr final : public Exp {
+class CastExpr final : public Exp {
    public:
     enum CastKind {
-        LValueToRValue,       ///< 左值转右值
-        ArrayToPointerDecay,  ///< 数组退化为指针
-        // IntegralCast,           ///< 整型转换
-        FunctionToPointerDecay  ///< 函数退化为指针
+        LValueToRValue,          ///< 左值转右值
+        ArrayToPointerDecay,     ///< 数组退化为指针
+        FunctionToPointerDecay,  ///< 函数退化为指针
+        IntegralCast,            ///< 整型转换
     };
 
    private:
@@ -313,14 +318,14 @@ class ImplicitCastExpr final : public Exp {
     CastKind kind;
 
    public:
-    ImplicitCastExpr(Exp* expr, Type* targetType, CastKind kind)
+    CastExpr(Exp* expr, QualType targetType, CastKind kind)
         : Exp(expr->getKeywordToken(), targetType), expr(expr), kind(kind) {}
 
     Exp*     getBaseExpr() const { return expr; }
     CastKind getKind() const { return kind; }
 
-    Type* getSourceType() const { return expr->getType(); }
-    Type* getTargetType() const { return getType(); }
+    QualType getSourceType() const { return expr->getQualType(); }
+    QualType getDestType() const { return getQualType(); }
 };
 
 class FuncCallExp final : public Exp {

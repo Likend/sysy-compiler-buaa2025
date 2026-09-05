@@ -53,8 +53,8 @@ bool Type::isPointerType() const {
     return dynamic_cast<const PointerType*>(this) != nullptr;
 }
 
-PointerType* PointerType::get(Type* baseType) {
-    static std::unordered_map<Type*, std::unique_ptr<PointerType>> map;
+PointerType* PointerType::get(QualType baseType) {
+    static std::unordered_map<QualType, std::unique_ptr<PointerType>> map;
     auto& it = map[baseType];
     if (!it.get()) {
         it = std::unique_ptr<PointerType>(new PointerType{baseType});
@@ -70,8 +70,8 @@ struct std::hash<std::tuple<U, V>> {
     }
 };
 
-ArrayType* ArrayType::get(Type* baseType, size_t size) {
-    static std::unordered_map<std::tuple<Type*, size_t>,
+ArrayType* ArrayType::get(QualType baseType, size_t size) {
+    static std::unordered_map<std::tuple<QualType, size_t>,
                               std::unique_ptr<ArrayType>>
           map;
     auto& it = map[std::make_tuple(baseType, size)];
@@ -81,26 +81,26 @@ ArrayType* ArrayType::get(Type* baseType, size_t size) {
     return it.get();
 }
 
-using TypeArray = ConstArray<Type*>;
+using TypeArray = ConstArray<QualType>;
 
 template <>
 struct std::hash<TypeArray> {
     size_t operator()(const TypeArray& v) const {
         size_t ret = 1;
-        for (auto* item : v) {
-            ret = (ret << 1) + std::hash<Type*>{}(item);
+        for (QualType item : v) {
+            ret = (ret << 1) + std::hash<QualType>{}(item);
         }
         return ret;
     }
 };
 
-FunctionType* FunctionType::get(Type*                     returnType,
-                                const std::vector<Type*>& paramTypes) {
+FunctionType* FunctionType::get(QualType                     returnType,
+                                const std::vector<QualType>& paramTypes) {
     return get(returnType, TypeArray(paramTypes.begin(), paramTypes.end()));
 }
 
-FunctionType* FunctionType::get(Type*             returnType,
-                                ConstArray<Type*> paramTypes) {
+FunctionType* FunctionType::get(QualType             returnType,
+                                ConstArray<QualType> paramTypes) {
     static std::unordered_map<TypeArray, std::unique_ptr<FunctionType>> map;
     TypeArray query(paramTypes.size() + 1);
     query[0] = returnType;
@@ -136,7 +136,7 @@ ir::ArrayType* ArrayType::toIr(ir::IRBuilder& builder) const {
 ir::FunctionType* FunctionType::toIr(ir::IRBuilder& builder) const {
     std::vector<ir::Type*> params;
     std::transform(params_begin(), params_end(), std::back_inserter(params),
-                   [&builder](Type* type) { return type->toIr(builder); });
+                   [&builder](QualType type) { return type->toIr(builder); });
     return ir::FunctionType::get(getReturnType()->toIr(builder), params, false);
 }
 
@@ -159,12 +159,20 @@ std::ostream& sysy::operator<<(std::ostream& os, Type* type) {
         auto* fTy = dynamic_cast<FunctionType*>(type);
         os << fTy->getReturnType() << '(';
         Delimeter deli{", "};
-        for (auto* paramTy : fTy->params()) {
+        for (QualType paramTy : fTy->params()) {
             os << deli() << paramTy;
         }
         os << ')';
     } else {
         UNREACHABLE();
+    }
+    return os;
+}
+
+std::ostream& sysy::operator<<(std::ostream& os, QualType type) {
+    os << type.getType();
+    if (type.isConstQualified()) {
+        os << " const";
     }
     return os;
 }

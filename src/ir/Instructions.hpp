@@ -29,7 +29,7 @@ class Instruction : public User, public ValueNode<Instruction, BasicBlock> {
     virtual bool             isTerminator() const { return false; }
     virtual std::string_view getOpcodeName() const = 0;
     virtual Instruction*     clone(
-            const std::function<Value*(const Value*)>& vmap_lookup) const = 0;
+        const std::function<Value*(const Value*)>& vmap_lookup) const = 0;
 };
 
 class UnaryInstruction : public Instruction {
@@ -451,8 +451,9 @@ class BranchInst final : public TerminatorInst {
 class CastInst final : public UnaryInstruction {
    public:
     enum CastOps {
-        SExt = 40,
-        ZExt = 41,
+        SExt,
+        ZExt,
+        Trunc,
     };
 
    private:
@@ -476,8 +477,10 @@ class CastInst final : public UnaryInstruction {
                 return "sext";
             case ZExt:
                 return "zext";
-                DEFAULT_UNREACHABLE();
+            case Trunc:
+                return "trunc";
         }
+        UNREACHABLE();
     }
 
     CastInst* clone(

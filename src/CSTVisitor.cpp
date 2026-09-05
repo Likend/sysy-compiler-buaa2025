@@ -93,7 +93,7 @@ class CSTVisitWorker {
     CaseBranch*      visitCaseBranch(const CSTNode&);
     Exp*             visitExp(const CSTNode&);
     Exp*             visitCond(const CSTNode&);
-    Exp*             visitLVal(const CSTNode&, bool writeConstCheck = false);
+    Exp*             visitLVal(const CSTNode&);
     Exp*             visitPrimaryExp(const CSTNode&);
     Exp*             visitUnaryExp(const CSTNode&);
     Exp*             visitMulExp(const CSTNode&);
@@ -163,8 +163,7 @@ Exp* CSTVisitWorker::visitPrimaryExp(const CSTNode& node) {
         return visitExp(*exp);
     } else if (const CSTNode* lval = node.get(CSTNode::Type::L_VAL)) {
         Exp* e = visitLVal(*lval);
-        e      = ctx.Make<ImplicitCastExpr>(e, e->getType(),
-                                            ImplicitCastExpr::LValueToRValue);
+        e = ctx.Make<CastExpr>(e, e->getQualType(), CastExpr::LValueToRValue);
         return e;
     } else if (const CSTNode* number = node.get(CSTNode::Type::NUMBER)) {
         return visitNumber(*number);
@@ -175,6 +174,7 @@ Exp* CSTVisitWorker::visitPrimaryExp(const CSTNode& node) {
 
 // 一元表达式
 // UnaryExp -> PrimaryExp | Ident '(' [FuncRParams] ')' | UnaryOp UnaryExp
+//              | '(' BType ')' UnaryExp
 // FuncRParams -> Exp { ',' Exp }
 // UnaryOp -> '+' | '−' | '!'
 Exp* CSTVisitWorker::visitUnaryExp(const CSTNode& node) {
@@ -186,9 +186,9 @@ Exp* CSTVisitWorker::visitUnaryExp(const CSTNode& node) {
         funcDeclRef->LinkDecl(FindDecl(*ident));
         Exp* funcPointer;
         if (dynamic_cast<PointerType*>(funcDeclRef->getType()) == nullptr) {
-            funcPointer = ctx.Make<ImplicitCastExpr>(
-                funcDeclRef, PointerType::get(funcDeclRef->getType()),
-                ImplicitCastExpr::FunctionToPointerDecay);
+            funcPointer = ctx.Make<CastExpr>(
+                funcDeclRef, PointerType::get(funcDeclRef->getQualType()),
+                CastExpr::FunctionToPointerDecay);
         } else {
             funcPointer = funcDeclRef;
         }
@@ -200,10 +200,9 @@ Exp* CSTVisitWorker::visitUnaryExp(const CSTNode& node) {
             for (const CSTNode& exp :
                  funcRParams->equal_range(CSTNode::Type::EXP)) {
                 Exp* arg = visitExp(exp);
-                if (auto* aty = dynamic_cast<ArrayType*>(arg)) {
-                    arg = ctx.Make<ImplicitCastExpr>(
-                        arg, aty->decayToPointerType(),
-                        ImplicitCastExpr::ArrayToPointerDecay);
+                if (auto* aty = dynamic_cast<ArrayType*>(arg->getType())) {
+                    arg = ctx.Make<CastExpr>(arg, aty->decayToPointerType(),
+                                             CastExpr::ArrayToPointerDecay);
                 }
                 funcCallExp->params_push_back(arg);
             }
@@ -215,32 +214,31 @@ Exp* CSTVisitWorker::visitUnaryExp(const CSTNode& node) {
         const CSTNode& unaryExp = node[CSTNode::Type::UNARY_EXP];
         return ctx.Make<UnaryOpExp>(opToken, visitUnaryExp(unaryExp));
     } else {
-        UNREACHABLE();
+        const CSTNode& unaryExprNode = node[CSTNode::Type::UNARY_EXP];
+        Exp*           unaryExpr     = visitUnaryExp(unaryExprNode);
+        Type*          targetType    = visitBType(node);
+        Exp*           castExpr =
+            ctx.Make<CastExpr>(unaryExpr, targetType, CastExpr::IntegralCast);
+        return castExpr;
     }
 }
 
 // 左值表达式
 // LVal -> Ident ['[' Exp ']']
-Exp* CSTVisitWorker::visitLVal(const CSTNode& node, bool writeConstCheck) {
+Exp* CSTVisitWorker::visitLVal(const CSTNode& node) {
     ASSERT_AST_TYPE(L_VAL, node);
 
     Token ident   = node[Token::Type::IDENFR];
-    auto* decl    = NOT_NULL(dynamic_cast<VarDecl*>(FindDecl(ident)));
+    auto* decl    = FindDecl(ident);
     auto* refExpr = ctx.Make<DeclRefExp>(ident);
     refExpr->LinkDecl(decl);
     Exp* expr = refExpr;
 
-    if (writeConstCheck && decl->isConst()) {
-        reportError(ErrorInfo::Type::CONST_ASSIGNMENT, ident,
-                    "LVal cannot be const");
-    }
-
     if (const CSTNode* exprNode = node.get(CSTNode::Type::EXP)) {
         Token lbrackToken = node[Token::Type::LBRACK];
         if (auto* arrTy = dynamic_cast<ArrayType*>(expr->getType())) {
-            expr = ctx.Make<ImplicitCastExpr>(
-                expr, arrTy->decayToPointerType(),
-                ImplicitCastExpr::ArrayToPointerDecay);
+            expr = ctx.Make<CastExpr>(expr, arrTy->decayToPointerType(),
+                                      CastExpr::ArrayToPointerDecay);
         }
         expr = ctx.Make<ArrayAccessExp>(lbrackToken, expr, visitExp(*exprNode));
     }
@@ -371,7 +369,7 @@ Stmt* CSTVisitWorker::visitAssignStmt(const CSTNode& node) {
     Token          assignToken = node[Token::Type::ASSIGN];
     const CSTNode& lvalNode    = node[CSTNode::Type::L_VAL];
     const CSTNode& expNode     = node[CSTNode::Type::EXP];
-    Exp*           lhsExp      = visitLVal(lvalNode, /*writeConstCheck=*/true);
+    Exp*           lhsExp      = visitLVal(lvalNode);
     Exp*           rhsExp      = visitExp(expNode);
     Exp* assignExp = ctx.Make<BinaryOpExp>(assignToken, lhsExp, rhsExp);
     return ctx.Make<ExpStmt>(assignExp);
@@ -510,14 +508,13 @@ Stmt* CSTVisitWorker::visitPrintfStmt(const CSTNode& node) {
     auto emitCall = [&](FuncDecl* fd, Exp* exp) {
         auto* funcRef = ctx.Make<DeclRefExp>(printfToken);
         funcRef->LinkDecl(fd);
-        auto* funcPointer = ctx.Make<ImplicitCastExpr>(
-            funcRef, PointerType::get(funcRef->getType()),
-            ImplicitCastExpr::FunctionToPointerDecay);
+        auto* funcPointer = ctx.Make<CastExpr>(
+            funcRef, PointerType::get(funcRef->getQualType()),
+            CastExpr::FunctionToPointerDecay);
         auto* callExp = ctx.Make<FuncCallExp>(funcPointer);
         if (auto* aty = dynamic_cast<ArrayType*>(exp->getType())) {
-            exp = ctx.Make<ImplicitCastExpr>(
-                exp, aty->decayToPointerType(),
-                ImplicitCastExpr::ArrayToPointerDecay);
+            exp = ctx.Make<CastExpr>(exp, aty->decayToPointerType(),
+                                     CastExpr::ArrayToPointerDecay);
         }
         callExp->params_push_back(exp);
         callExp->EndParams();

@@ -95,7 +95,7 @@ void IRGenWorker::visitCompUnit(CompUnit* cu) {
 }
 
 void IRGenWorker::visitGlobalVarDecl(VarDecl* vd) {
-    ir::Type* allocTy = vd->getType()->toIr(builder);
+    ir::Type* allocTy = vd->getQualType()->toIr(builder);
     auto*     allocAddr =
         ir::GlobalVariable::Create(*module, allocTy,
                                    /*isConstant=*/vd->isConst(),
@@ -122,7 +122,7 @@ void IRGenWorker::visitGlobalVarDecl(VarDecl* vd) {
 
 ir::Constant* IRGenWorker::PrepareGlobalArrayInitializer(
     VarDecl* vd, ir::Type* allocTy, ir::GlobalVariable* allocAddr) {
-    auto* arrTy     = dynamic_cast<ArrayType*>(vd->getType());
+    auto* arrTy     = dynamic_cast<ArrayType*>(vd->getQualType().getType());
     auto* constZero = ir::ConstantInt::get(builder.getInt32Ty(), 0);
 
     if (vd->init_empty()) return ir::ConstantAggregateZero::get(allocTy);
@@ -169,14 +169,14 @@ ir::Constant* IRGenWorker::PrepareGlobalVarInitializer(
 }
 
 void IRGenWorker::visitLocalVarDecl(VarDecl* vd) {
-    ir::Type* allocTy   = vd->getType()->toIr(builder);
+    ir::Type* allocTy   = vd->getQualType()->toIr(builder);
     auto*     allocAddr = builder.CreateEntryBlockAlloca(
         allocTy, nullptr, "alloc."s.append(vd->getName()));
 
     // Init
     if (vd->isArray()) {
-        auto*     arrType = dynamic_cast<ArrayType*>(vd->getType());
-        ir::Type* baseTy  = arrType->getBaseType()->toIr(builder);
+        auto* arrType = dynamic_cast<ArrayType*>(vd->getQualType().getType());
+        ir::Type* baseTy = arrType->getBaseType()->toIr(builder);
         for (size_t i = 0; i < vd->init_size(); i++) {
             ir::Value* currInitAddr =
                 builder.CreateGEP(baseTy, allocAddr, {builder.getInt32(i)},

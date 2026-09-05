@@ -42,9 +42,8 @@ static std::ostream& operator<<(std::ostream& os, PrefixType type) {
         case LocalPrefix:
             os << '%';
             break;
-        default:
-            UNREACHABLE();
     }
+    UNREACHABLE();
     return os;
 }
 
@@ -62,9 +61,8 @@ std::string_view predicateString(CmpInst::Predicate type) {
             return "slt";
         case CmpInst::ICMP_SLE:
             return "sle";
-        default:
-            UNREACHABLE();
     }
+    UNREACHABLE();
 }
 
 static std::ostream& operator<<(std::ostream& os, CmpInst::Predicate type) {
@@ -78,9 +76,8 @@ std::string_view linkageString(GlobalValue::LinkageTypes linkage) {
             return "";
         case GlobalValue::InternalLinkage:
             return "internal";
-        default:
-            UNREACHABLE();
     }
+    UNREACHABLE();
 }
 
 static std::ostream& operator<<(std::ostream&             os,
@@ -380,8 +377,6 @@ std::ostream& operator<<(std::ostream& os, const Type* type) {
                << ']';
             break;
         }
-        default:
-            UNREACHABLE();
     }
     return os;
 }

@@ -159,16 +159,10 @@ class IRBuilder {
     }
 
     // Instruction - Cast/Conversion
-    Value* CreateCast(CastInst::CastOps op, Value* v, Type* destTy,
-                      std::string name) {
-        if (v->getType() == destTy) return v;
-        switch (op) {
-            case CastInst::SExt:
-                return CreateSExt(v, destTy, std::move(name));
-            case CastInst::ZExt:
-                return CreateZExt(v, destTy, std::move(name));
-                DEFAULT_UNREACHABLE();
-        }
+    Value* CreateTrunc(Value* v, Type* destTy, std::string name) {
+        auto* inst = new CastInst{CastInst::Trunc, v, destTy, std::move(name)};
+        bb->push_back(inst);
+        return inst;
     }
     CastInst* CreateSExt(Value* v, Type* destTy, std::string name) {
         auto* inst = new CastInst{CastInst::SExt, v, destTy, std::move(name)};
@@ -179,6 +173,34 @@ class IRBuilder {
         auto* inst = new CastInst{CastInst::ZExt, v, destTy, std::move(name)};
         bb->push_back(inst);
         return inst;
+    }
+    Value* CreateSExtOrTrunc(Value* v, Type* destTy, std::string name) {
+        Type* srcTy = v->getType();
+        ASSERT_WITH(srcTy->isIntegerTy() && destTy->isIntegerTy(),
+                    "Can only sign extend/truncate integers!");
+        auto* srcIntTy  = static_cast<IntegerType*>(srcTy);
+        auto* destIntTy = static_cast<IntegerType*>(destTy);
+        if (srcIntTy->getBitWidth() < destIntTy->getBitWidth()) {
+            return CreateSExt(v, destTy, std::move(name));
+        } else if (srcIntTy->getBitWidth() > destIntTy->getBitWidth()) {
+            return CreateTrunc(v, destTy, std::move(name));
+        } else {
+            return v;
+        }
+    }
+    Value* CreateZExtOrTrunc(Value* v, Type* destTy, std::string name) {
+        Type* srcTy = v->getType();
+        ASSERT_WITH(srcTy->isIntegerTy() && destTy->isIntegerTy(),
+                    "Can only zero extend/truncate integers!");
+        auto* srcIntTy  = static_cast<IntegerType*>(srcTy);
+        auto* destIntTy = static_cast<IntegerType*>(destTy);
+        if (srcIntTy->getBitWidth() < destIntTy->getBitWidth()) {
+            return CreateZExt(v, destTy, std::move(name));
+        } else if (srcIntTy->getBitWidth() > destIntTy->getBitWidth()) {
+            return CreateTrunc(v, destTy, std::move(name));
+        } else {
+            return v;
+        }
     }
 
     // Instruction - Memory

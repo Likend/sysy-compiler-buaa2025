@@ -2,8 +2,11 @@
 #include <fstream>
 #include <ios>
 #include <iostream>
+#include <list>
 #include <memory>
 #include <optional>
+#include <ostream>
+#include <sstream>
 #include <string>
 
 #include "ASTContext.hpp"
@@ -69,71 +72,107 @@ void print_symbol_record(sysy::CompUnit* compUnit) {
     using namespace sysy;
 
     struct SymbolPrinter {
-        std::ostream& os;
+        struct SymbolItem {
+            Token       token;
+            std::string type;
 
-        SymbolPrinter(std::ostream& os) : os(os) {}
-
-        void operator()(CompUnit* cu, unsigned scopeId = 1) {
-            for (Decl* decl : *cu) (*this)(decl, scopeId);
+            SymbolItem(Token token, std::string type)
+                : token(token), type(std::move(type)) {}
         };
 
-        void operator()(Decl* decl, unsigned scopeId) {
+        using SymbolTable = std::vector<SymbolItem>;
+
+        std::list<SymbolTable> symbolTables;
+
+        SymbolPrinter() {}
+
+        void operator()(CompUnit* cu, std::ostream& os) {
+            visitCompUnit(cu);
+            size_t index = 1;
+            for (SymbolTable& table : symbolTables) {
+                for (SymbolItem& item : table) {
+                    os << index << ' ' << item.token.content << ' ' << item.type
+                       << '\n';
+                }
+
+                index++;
+            }
+        };
+
+       private:
+        void visitCompUnit(CompUnit* cu) {
+            SymbolTable& table = symbolTables.emplace_back();
+            for (Decl* decl : *cu) visitDecl(decl, table);
+        }
+
+        void visitDecl(Decl* decl, SymbolTable& table) {
             if (auto* vd = dynamic_cast<VarDecl*>(decl)) {
-                (*this)(vd, scopeId);
+                visitVarDecl(vd, table);
             } else if (auto* fd = dynamic_cast<FuncDecl*>(decl)) {
-                (*this)(fd, scopeId);
+                visitFuncDecl(fd, table);
             }
         }
 
-        void operator()(VarDecl* vd, unsigned scopeId) {
+        void visitVarDecl(VarDecl* vd, SymbolTable& table) {
             Token token = vd->getIdentifier();
-            os << scopeId << ' ' << token.content << ' ';
+
+            std::stringstream ss;
 
             if (vd->isConst()) {
-                os << "Const";
+                ss << "Const";
             } else if (vd->isStatic()) {
-                os << "Static";
+                ss << "Static";
             }
-            printType(vd->getType());
-            os << '\n';
+            printType(vd->getQualType().getType(), ss);
+
+            table.emplace_back(token, ss.str());
         }
 
-        void operator()(FuncDecl* fd, unsigned scopeId) {
+        void visitFuncDecl(FuncDecl* fd, SymbolTable& table) {
             Block* block = fd->getBlock();
             // Ignore builtin functions
             if (block == nullptr) return;
 
             Token token = fd->getIdentifier();
             if (token.content != "main") {
-                os << scopeId << ' ' << token.content << ' ';
-                printType(fd->getType());
-                os << '\n';
+                std::stringstream ss;
+                printType(fd->getType(), ss);
+                table.emplace_back(token, ss.str());
             }
 
-            printBlock(block);
+            SymbolTable& innerTable = symbolTables.emplace_back();
+
+            for (VarDecl* param : fd->params()) {
+                visitVarDecl(param, innerTable);
+            }
+            visitBlock(block, innerTable);
         }
 
-       private:
-        unsigned scopeCount = 1;
-
-        void printBlock(Block* block) {
-            unsigned scopeId = ++scopeCount;
-            for (Stmt* stmt : *block) printStmt(stmt, scopeId);
+        void visitBlock(Block* block, SymbolTable& table) {
+            for (Stmt* stmt : *block) visitStmt(stmt, table);
         }
 
-        void printStmt(Stmt* stmt, unsigned scopeId) {
+        void visitStmt(Stmt* stmt, SymbolTable& table) {
             if (auto* declStmt = dynamic_cast<DeclStmt*>(stmt)) {
-                for (Decl* decl : *declStmt) (*this)(decl, scopeId);
+                for (Decl* decl : *declStmt) visitDecl(decl, table);
             } else if (auto* blockStmt = dynamic_cast<BlockStmt*>(stmt)) {
-                printBlock(blockStmt->getBlock());
+                SymbolTable& innerTable = symbolTables.emplace_back();
+                visitBlock(blockStmt->getBlock(), innerTable);
             } else if (auto* whileStmt = dynamic_cast<WhileStmt*>(stmt)) {
                 if (Stmt* stmt = whileStmt->getStmt()) {
-                    printStmt(stmt, scopeId);
+                    visitStmt(stmt, table);
+                }
+            } else if (auto* ifStmt = dynamic_cast<IfStmt*>(stmt)) {
+                if (Stmt* stmt = ifStmt->getThenStmt()) {
+                    visitStmt(stmt, table);
+                }
+                if (Stmt* stmt = ifStmt->getElseStmt()) {
+                    visitStmt(stmt, table);
                 }
             }
         }
 
-        void printType(Type* type) {
+        void printType(Type* type, std::ostream& os) {
             if (type->isIntType()) {
                 os << "Int";
             } else if (type->isCharType()) {
@@ -141,18 +180,23 @@ void print_symbol_record(sysy::CompUnit* compUnit) {
             } else if (type->isVoidType()) {
                 os << "Void";
             } else if (auto* aty = dynamic_cast<ArrayType*>(type)) {
-                printType(aty->getBaseType());
+                printType(aty->getBaseType().getType(), os);
+                os << "Array";
+            } else if (auto* ptr = dynamic_cast<PointerType*>(type)) {
+                printType(ptr->getPointeeType().getType(), os);
                 os << "Array";
             } else if (auto* fty = dynamic_cast<FunctionType*>(type)) {
-                printType(fty->getReturnType());
+                printType(fty->getReturnType().getType(), os);
                 os << "Func";
+            } else {
+                UNREACHABLE();
             }
         }
     };
 
     std::ofstream output{"./symbol.txt", std::ios_base::out};
-    SymbolPrinter symbolPrinter{output};
-    symbolPrinter(compUnit);
+    SymbolPrinter symbolPrinter;
+    symbolPrinter(compUnit, output);
 }
 
 int main() {

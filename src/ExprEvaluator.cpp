@@ -27,7 +27,7 @@ auto ExprConstEvaluator::eval(Exp* e, AccessPath path) -> result {
         return eval(sle, std::move(path));
     else if (auto* dre = dynamic_cast<DeclRefExp*>(e))
         return eval(dre, std::move(path));
-    else if (auto* ire = dynamic_cast<ImplicitCastExpr*>(e))
+    else if (auto* ire = dynamic_cast<CastExpr*>(e))
         return eval(ire, std::move(path));
     else if (auto* fce = dynamic_cast<FuncCallExp*>(e))
         return eval(fce, std::move(path));
@@ -93,13 +93,14 @@ auto ExprConstEvaluator::eval(DeclRefExp* dre, AccessPath path) -> result {
     return result::Fail{};
 }
 
-auto ExprConstEvaluator::eval(ImplicitCastExpr* ice, AccessPath path)
-    -> result {
-    switch (ice->getKind()) {
-        case ImplicitCastExpr::LValueToRValue:
-        case ImplicitCastExpr::ArrayToPointerDecay:
-        case ImplicitCastExpr::FunctionToPointerDecay:
-            return eval(ice->getBaseExpr(), std::move(path));
+auto ExprConstEvaluator::eval(CastExpr* ce, AccessPath path) -> result {
+    switch (ce->getKind()) {
+        case CastExpr::LValueToRValue:
+        case CastExpr::ArrayToPointerDecay:
+        case CastExpr::FunctionToPointerDecay:
+        // Both `char` and `int` types are stored in `result::Success:Val`
+        case CastExpr::IntegralCast:
+            return eval(ce->getBaseExpr(), std::move(path));
     }
     UNREACHABLE();
 }
@@ -216,21 +217,27 @@ auto ExprValueEvaluator::evalRValue(StringLiteralExp* sle) -> result {
             builder.CreateGlobalString(sle->getValue(), ".str")};
 }
 
-auto ExprValueEvaluator::evalRValue(ImplicitCastExpr* ice) -> result {
-    NOT_NULL(ice);
+auto ExprValueEvaluator::evalRValue(CastExpr* ce) -> result {
+    NOT_NULL(ce);
 
-    switch (ice->getKind()) {
-        case ImplicitCastExpr::LValueToRValue: {
-            ir::Value* v = evalLValue(ice->getBaseExpr()).value;
-            v            = builder.CreateLoad(ice->getType()->toIr(builder), v,
+    switch (ce->getKind()) {
+        case CastExpr::LValueToRValue: {
+            ir::Value* v = evalLValue(ce->getBaseExpr()).value;
+            v            = builder.CreateLoad(ce->getType()->toIr(builder), v,
                                               "load.lval");
             return {v};
         }
-        case ImplicitCastExpr::ArrayToPointerDecay:
-        case ImplicitCastExpr::FunctionToPointerDecay:
-            return evalRValue(ice->getBaseExpr());
-            DEFAULT_UNREACHABLE();
+        case CastExpr::ArrayToPointerDecay:
+        case CastExpr::FunctionToPointerDecay:
+            return evalRValue(ce->getBaseExpr());
+        case CastExpr::IntegralCast: {
+            ir::Value* v = evalRValue(ce->getBaseExpr()).value;
+            v = builder.CreateSExtOrTrunc(v, ce->getDestType()->toIr(builder),
+                                          "cast");
+            return {v};
+        }
     }
+    UNREACHABLE();
 }
 
 auto ExprValueEvaluator::evalRValue(FuncCallExp* fce) -> result {
@@ -248,7 +255,7 @@ auto ExprValueEvaluator::evalRValue(FuncCallExp* fce) -> result {
 
     auto* pointerTy = NOT_NULL(dynamic_cast<PointerType*>(funcExpr->getType()));
 
-    Type* funcPtrTy = pointerTy->getPointeeType();
+    Type* funcPtrTy = pointerTy->getPointeeType().getType();
     auto* funcTy    = NOT_NULL(dynamic_cast<FunctionType*>(funcPtrTy));
 
     return {builder.CreateCall(funcTy->toIr(builder), callee, args, "call")};
