@@ -28,6 +28,7 @@ struct ErrorInfo {
         TYPECHECK_SUBSCRIPT_NOT_INTEGER = "eD"_multichar,
         TYPECHECK_INVALID_OPERANDS      = "eE"_multichar,
         TYPECHECK_UNARY_EXPR            = "eF"_multichar,
+        TYPECHECK_RETURN                = "eG"_multichar,
         RETURN_MISMATCH                 = "f"_multichar,
         MISSING_RETURN                  = "g"_multichar,
         CONST_ASSIGNMENT                = "h"_multichar,

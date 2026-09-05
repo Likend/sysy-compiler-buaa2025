@@ -26,8 +26,8 @@ DeclRefExp::DeclRefExp(Token identifier, Decl* decl) : Exp(identifier) {
 }
 
 void DeclRefExp::LinkDecl(Decl* decl) {
-    this->decl = NOT_NULL(decl);
-    setQualType(decl->getQualType());
+    this->decl = decl;
+    if (decl) setQualType(decl->getQualType());
 }
 
 std::optional<size_t> VarDecl::getArraySize() {
@@ -151,7 +151,9 @@ BinaryOpExp::BinaryOpExp(Token opToken, Exp* lhs, Exp* rhs)
         exprType = Type::getIntType();
     } else if (lTy->isCharType() && rTy->isCharType()) {
         exprType = Type::getCharType();
-    } else {
+    } else if (!lTy->isErrorType() && !rTy->isErrorType()) {
+        // Report type error, but we need to suppress warning on ErrorType,
+        // which should have been reported.
         std::stringstream ss;
         ss << "Invalid operands to binary expression('" << lTy << "' and '"
            << rTy << "')";
@@ -189,7 +191,9 @@ UnaryOpExp::UnaryOpExp(Token opToken, Exp* expr)
     QualType type = expr->getQualType().getUnqualifiedType();
     if (type->isIntType() || type->isCharType()) {
         setQualType(type);
-    } else {
+    } else if (!type->isErrorType()) {
+        // Report type error, but we need to suppress warning on ErrorType,
+        // which should have been reported.
         std::stringstream ss;
         ss << "Invalid argument type '" << type << "' to unary expression";
         reportError(ErrorInfo::Type ::TYPECHECK_UNARY_EXPR, opToken, ss.str());

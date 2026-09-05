@@ -114,7 +114,10 @@ class CSTVisitWorker {
     FuncDecl* BuildBuiltinFuncDecl(std::string_view funcName, Type* returnType,
                                    std::initializer_list<Type*> paramsType);
 
-    bool  RegistSymbol(Token identifier, Decl* decl);
+    bool RegistSymbol(Token identifier, Decl* decl);
+    /// Find declaration in symbol table and report error if the identifier is
+    /// undefined. The return value can be nullable, and null value means the
+    /// ideifier is undefined.
     Decl* FindDecl(Token identifier);
     void  EnterScope() { symTab.push_scope(); }
     void  PopScope() { symTab.pop_scope(); }
@@ -233,13 +236,7 @@ Exp* CSTVisitWorker::visitLVal(const CSTNode& node) {
     Token ident   = node[Token::Type::IDENFR];
     auto* decl    = FindDecl(ident);
     auto* refExpr = ctx.Make<DeclRefExp>(ident);
-    if (decl) {
-        refExpr->LinkDecl(decl);
-    } else {
-        std::stringstream ss;
-        ss << "Use of undeclared identifier '" << ident << '"';
-        reportError(ErrorInfo::Type ::UNDEFINED_IDENT, ident, ss.str());
-    }
+    refExpr->LinkDecl(decl);
     Exp* expr = refExpr;
 
     if (const CSTNode* exprNode = node.get(CSTNode::Type::EXP)) {
@@ -489,11 +486,14 @@ Stmt* CSTVisitWorker::visitReturnStmt(const CSTNode& node) {
             NOT_NULL(currentFunc)->getReturnType().getType();
         Type* returnActualType = exp->getType();
 
-        if (returnExpectedType != returnActualType) {
+        if (returnExpectedType->isVoidType()) {
+            reportError(sysy::ErrorInfo::Type::RETURN_MISMATCH, returnToken,
+                        "Void function should not return a value");
+        } else if (returnExpectedType != returnActualType) {
             std::stringstream ss;
             ss << "Return type " << returnActualType
                << " does not match declaration " << returnExpectedType;
-            reportError(sysy::ErrorInfo::Type::RETURN_MISMATCH, returnToken,
+            reportError(sysy::ErrorInfo::Type::TYPECHECK_RETURN, returnToken,
                         ss.str());
         }
     }
