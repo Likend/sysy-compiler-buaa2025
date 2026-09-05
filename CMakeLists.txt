@@ -11,6 +11,17 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_COLOR_DIAGNOSTICS ON)
 
+if (WIN32 AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    # 生成 CodeView (PDB) 调试格式
+    add_compile_options(-gcodeview)
+    # 通知 lld 链接器生成对应的 .pdb 文件
+    add_link_options(-Wl,--pdb=)
+endif()
+
+if(UNIX AND NOT APPLE)
+    add_link_options(-rdynamic)
+endif()
+
 include_directories(src)
 
 # find_package(LLVM REQUIRED CONFIG)
@@ -30,8 +41,18 @@ add_library(Compiler_lib STATIC ${SRCS})
 target_compile_definitions(Compiler_lib PRIVATE DEBUG_TOKEN_TYPE_NAME)
 # target_link_libraries(Compiler_lib PRIVATE ${LLVM_LINK_LIBS})
 
+
 add_executable(Compiler src/Main.cpp)
 target_link_libraries(Compiler Compiler_lib)
+if(WIN32)
+    target_link_libraries(Compiler Dbghelp)
+endif()
+# if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+#     target_link_options(Compiler PRIVATE
+#         "-static-libgcc"
+#         "-static-libstdc++"
+#         "-Wl,--wrap=__cxa_throw")
+# endif()
 
 target_compile_definitions(Compiler PRIVATE DEBUG_TOKEN_TYPE_NAME)
 

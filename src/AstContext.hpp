@@ -3,6 +3,7 @@
 #include <memory_resource>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 namespace sysy {
 class AstNode;

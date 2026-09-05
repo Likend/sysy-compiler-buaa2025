@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstddef>
-#include <ostream>
 #include <sstream>
 #include <stdexcept>
 #include <string_view>
@@ -33,7 +32,7 @@ static inline T assert_with(T&& exp, std::string_view func_name,
 
 #define ASSERT(x) ASSERT_WITH(x, #x " assert failed!")
 #define NOT_NULL(x) ASSERT_WITH(x, #x " is null")
-#define UNREACHABLE() assert_throw(ANNOTATE_LOCATION, "Unreachable!");
+#define UNREACHABLE() assert_throw(ANNOTATE_LOCATION, "Unreachable!")
 
 #define DEFAULT_UNREACHABLE() \
     default:                  \

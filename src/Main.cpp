@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <exception>
 #include <fstream>
 #include <ios>
 #include <iostream>
@@ -23,6 +24,7 @@
 #include "Grammer.hpp"
 #include "Lexer.hpp"
 #include "Token.hpp"
+#include "util/StackTrace.hpp"
 
 std::optional<std::string> read_file() {
     std::ifstream file{"./testfile.txt"};
@@ -66,7 +68,7 @@ void print_ast(const sysy::CSTNode& ast) {
     output << ast;
 }
 
-void print_symbol_record(sysy::CompUnit* compUnit) {
+[[maybe_unused]] void print_symbol_record(sysy::CompUnit* compUnit) {
     using namespace sysy;
 
     struct SymbolPrinter {
@@ -81,8 +83,6 @@ void print_symbol_record(sysy::CompUnit* compUnit) {
         using SymbolTable = std::vector<SymbolItem>;
 
         std::list<SymbolTable> symbolTables;
-
-        SymbolPrinter() {}
 
         void operator()(CompUnit* cu, std::ostream& os) {
             visitCompUnit(cu);
@@ -197,14 +197,8 @@ void print_symbol_record(sysy::CompUnit* compUnit) {
     symbolPrinter(compUnit, output);
 }
 
-int main() {
-    std::optional<std::string> src = read_file();
-    if (!src.has_value()) {
-        std::cerr << "Cannot open file!" << std::endl;
-        return 1;
-    }
-
-    sysy::Lexer lexer{*src};
+void runPipeline(std::string src) {
+    sysy::Lexer lexer{src};
 
     auto it  = lexer.begin();
     auto ast = parse_grammer(it);
@@ -218,11 +212,26 @@ int main() {
     sysy::CompUnit* compUnit = cstVisitor(*ast);
     print_symbol_record(compUnit);
     print_error_infos();
+}
 
-    if (*it) {
-        std::cerr << "Unexpected Token: " << (*it).type << " in " << (*it).line
-                  << ':' << (*it).col << std::endl;
+int main() {
+    StackTraceHandler stackTrace;
+    try {
+        std::optional<std::string> src = read_file();
+        if (!src.has_value()) {
+            std::cerr << "Cannot open file!" << std::endl;
+            return 1;
+        }
+
+        runPipeline(std::move(*src));
+        return 0;
+    } catch (const std::exception& e) {
+        std::cerr << "Exception: " << e.what() << std::endl;
+        stackTrace.PrintExceptionStackTrace();
+        return 1;
+    } catch (...) {
+        std::cerr << "Unknown exception" << std::endl;
+        stackTrace.PrintExceptionStackTrace();
+        return 1;
     }
-
-    return 0;
 }
