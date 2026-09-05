@@ -144,14 +144,14 @@ ArrayAccessExp::ArrayAccessExp(Token lbrack, Exp* base, Exp* index)
 
 BinaryOpExp::BinaryOpExp(Token opToken, Exp* lhs, Exp* rhs)
     : Exp(opToken), lhs(NOT_NULL(lhs)), rhs(NOT_NULL(rhs)) {
-    QualType lTy = lhs->getQualType();
-    QualType rTy = rhs->getQualType();
+    QualType lTy      = lhs->getQualType();
+    QualType rTy      = rhs->getQualType();
+    QualType exprType = getQualType();  // Default type is ErrorType
     if (lTy->isIntType() && rTy->isIntType()) {
-        setQualType(Type::getIntType());
+        exprType = Type::getIntType();
     } else if (lTy->isCharType() && rTy->isCharType()) {
-        setQualType(Type::getCharType());
+        exprType = Type::getCharType();
     } else {
-        // Default type is ErrorType
         std::stringstream ss;
         ss << "Invalid operands to binary expression('" << lTy << "' and '"
            << rTy << "')";
@@ -165,17 +165,33 @@ BinaryOpExp::BinaryOpExp(Token opToken, Exp* lhs, Exp* rhs)
                         "cannot assign to const value");
         }
     }
+
+    switch (getOperator()) {
+        // Set IntType to bool operations
+        case Op::LSS:
+        case Op::LEQ:
+        case Op::GRE:
+        case Op::GEQ:
+        case Op::EQL:
+        case Op::NEQ:
+        case Op::AND:
+        case Op::OR:
+            setQualType(Type::getIntType());
+            break;
+        default:
+            setQualType(exprType);
+            break;
+    }
 }
 
 UnaryOpExp::UnaryOpExp(Token opToken, Exp* expr)
     : Exp(opToken), expr(NOT_NULL(expr)) {
     QualType type = expr->getQualType().getUnqualifiedType();
-    if (type->isIntType()) {
+    if (type->isIntType() || type->isCharType()) {
         setQualType(type);
     } else {
         std::stringstream ss;
-        ss << "Invalid argument type '" << type
-           << "' to unary expression (clang typecheck_unary_expr)";
+        ss << "Invalid argument type '" << type << "' to unary expression";
         reportError(ErrorInfo::Type ::TYPECHECK_UNARY_EXPR, opToken, ss.str());
     }
 }

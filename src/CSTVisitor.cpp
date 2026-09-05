@@ -231,7 +231,13 @@ Exp* CSTVisitWorker::visitLVal(const CSTNode& node) {
     Token ident   = node[Token::Type::IDENFR];
     auto* decl    = FindDecl(ident);
     auto* refExpr = ctx.Make<DeclRefExp>(ident);
-    refExpr->LinkDecl(decl);
+    if (decl) {
+        refExpr->LinkDecl(decl);
+    } else {
+        std::stringstream ss;
+        ss << "Use of undeclared identifier '" << ident << '"';
+        reportError(ErrorInfo::Type ::UNDEFINED_IDENT, ident, ss.str());
+    }
     Exp* expr = refExpr;
 
     if (const CSTNode* exprNode = node.get(CSTNode::Type::EXP)) {
@@ -779,7 +785,7 @@ void CSTVisitWorker::DefineBuiltinDecl(CompUnit* cu) {
     // int get_int();
     cu->push_back(BuildBuiltinFuncDecl("get_int", Type::getIntType(), {}));
     // char get_char();
-    cu->push_back(BuildBuiltinFuncDecl("get_char", Type::getIntType(), {}));
+    cu->push_back(BuildBuiltinFuncDecl("get_char", Type::getCharType(), {}));
     // void get_string(char* buffer, int max_len);
     cu->push_back(BuildBuiltinFuncDecl("get_string", Type::getVoidType(),
                                        {charPointer, Type::getIntType()}));

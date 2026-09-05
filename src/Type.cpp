@@ -141,6 +141,7 @@ ir::FunctionType* FunctionType::toIr(ir::IRBuilder& builder) const {
 }
 
 std::ostream& sysy::operator<<(std::ostream& os, Type* type) {
+    NOT_NULL(type);
     if (type->isIntType()) {
         os << "int";
     } else if (type->isCharType()) {

@@ -291,7 +291,7 @@ class StringLiteralExp final : public Exp {
 };
 
 class DeclRefExp final : public Exp {
-    Decl* decl = nullptr;
+    Decl* decl = nullptr; // nullable, null means undefined
 
    public:
     DeclRefExp(Token identifier, Decl* decl = nullptr);
