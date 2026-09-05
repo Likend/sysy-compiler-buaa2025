@@ -105,14 +105,14 @@ void FuncCallExp::EndParams() {
 
     size_t index = 0;
     for (auto* param : paramsLs) {
-        // TODO const 限定
+        // TODO 校验 const 限定
         Type* expectedType = functionType->getParamType(index).getType();
         Type* actualType   = param->getType();
         if (expectedType != actualType) {
             std::stringstream ss;
             ss << "Argument " << index + 1 << " has type '" << actualType
                << "', but parameter has type '" << expectedType << "'";
-            reportError(ErrorInfo::Type::FUNC_ARG_TYPE_MISMATCH,
+            reportError(ErrorInfo::Type::TYPECHECK_ARGS_INCOMPATIBLE,
                         param->getKeywordToken(), ss.str());
         }
         ++index;
@@ -162,7 +162,7 @@ BinaryOpExp::BinaryOpExp(Token opToken, Exp* lhs, Exp* rhs)
     if (getOperator() == Op::ASSIGN) {
         if (lTy.isConstQualified()) {
             reportError(ErrorInfo::Type::CONST_ASSIGNMENT, opToken,
-                        "cannot assign to const value");
+                        "Cannot assign to a const value");
         }
     }
 
@@ -194,4 +194,30 @@ UnaryOpExp::UnaryOpExp(Token opToken, Exp* expr)
         ss << "Invalid argument type '" << type << "' to unary expression";
         reportError(ErrorInfo::Type ::TYPECHECK_UNARY_EXPR, opToken, ss.str());
     }
+}
+
+void SwitchStmt::push_back(CaseBranch* branch) {
+    if (auto it = branches.find(branch); it == branches.end()) {
+        branches.emplace_back(branch);
+    } else {
+        reportError(ErrorInfo::Type ::DUPLICATE_SWITCH_TAG,
+                    branch->getKeywordToken(), "Duplicate case value");
+    }
+}
+
+size_t SwitchStmt::BranchHash::operator()(CaseBranch* branch) const {
+    CaseBranch::Tag tag = branch->getTag();
+    if (tag.isDefault()) return ~(static_cast<std::size_t>(-1) >> 1);
+    return tag.getCaseNumber()->getValue();
+}
+
+bool SwitchStmt::BranchEqual::operator()(CaseBranch* b1, CaseBranch* b2) const {
+    CaseBranch::Tag tag1 = b1->getTag();
+    CaseBranch::Tag tag2 = b2->getTag();
+    if (tag1.isDefault() && tag2.isDefault()) return true;
+    if (tag1.isCase() && tag2.isCase()) {
+        return tag1.getCaseNumber()->getValue() ==
+               tag2.getCaseNumber()->getValue();
+    }
+    return false;
 }

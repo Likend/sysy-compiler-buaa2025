@@ -45,13 +45,11 @@ void print_error_infos() {
     std::ofstream output{"./error.txt", std::ios_base::out};
     for (auto& error : sysy::error_infos) {
 #ifdef NDEBUG
-        output << error.token.line << ' ' << static_cast<char>(error.type)
-               << std::endl;
+        output << error.token.line << ' ' << error.type << std::endl;
 #else
         output << error.token.line << ':' << error.token.col << ' '
                << error.token.type << ' ' << error.token.content << ' '
-               << static_cast<char>(error.type) << ' ' << error.msg
-               << std::endl;
+               << error.type << ' ' << error.msg << std::endl;
 #endif
     }
 }

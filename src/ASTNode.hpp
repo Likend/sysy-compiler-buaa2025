@@ -2,15 +2,16 @@
 
 #include <bitset>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string_view>
-#include <variant>
 #include <vector>
 
 #include "Token.hpp"
 #include "Type.hpp"
 #include "util/assert.hpp"
 #include "util/iterator_range.hpp"
+#include "util/scope_hash_set.hpp"
 
 namespace sysy {
 class AstNode {
@@ -94,6 +95,7 @@ class VarDecl final : public Decl {
     bool isPointer() const { return getQualType()->isPointerType(); }
     bool isInvalid() const { return flags[DECL_INVALID_FLAG]; }
 
+    // TODO: remove, use const flag in QualType
     void setConst() { flags[DECL_CONST_FLAG] = true; }
     void setStatic() { flags[DECL_STATIC_FLAG] = true; }
     void setArray(Exp* arraySize);
@@ -209,10 +211,25 @@ class IntLiteralExp;
 class CaseBranch final : public AstNode, public std::vector<Stmt*> {
    public:
     struct Case {
-        IntLiteralExp* number;
+        IntLiteralExp* number;  // Cannot be null
     };
     struct Default {};
-    using Tag = std::variant<Case, Default>;
+
+    class Tag {
+       private:
+        IntLiteralExp* value;
+
+       public:
+        Tag(Case c) { value = c.number; }
+        Tag(Default) { value = nullptr; }
+
+        bool           isDefault() const { return value == nullptr; }
+        bool           isCase() const { return value != nullptr; }
+        IntLiteralExp* getCaseNumber() const { return NOT_NULL(value); }
+        IntLiteralExp* testCaseNumber() const { return value; }
+    };
+
+    struct BranchEqual {};
 
    private:
     Tag tag;
@@ -224,17 +241,35 @@ class CaseBranch final : public AstNode, public std::vector<Stmt*> {
     Tag getTag() const { return tag; }
 };
 
-class SwitchStmt final : public Stmt, public std::vector<CaseBranch*> {
+class SwitchStmt final : public Stmt {
     Exp* exp;
+
+    struct BranchHash {
+        size_t operator()(CaseBranch*) const;
+    };
+    struct BranchEqual {
+        bool operator()(CaseBranch*, CaseBranch*) const;
+    };
+
+    ScopeHashSet<CaseBranch*, BranchHash, BranchEqual> branches;
 
    public:
     SwitchStmt(Token switchToken, Exp* exp) : Stmt(switchToken), exp(exp) {}
+
+    void push_back(CaseBranch* branch);
+
+    using iterator = decltype(branches)::iterator;
+    iterator begin() { return branches.begin(); }
+    iterator end() { return branches.end(); }
+    size_t   size() const { return branches.size(); }
+    bool     empty() const { return branches.empty(); }
 
     Exp* getExp() const { return exp; }
 };
 
 class JumpScopeStmt : public Stmt {
-    Stmt* targetScope;
+    Stmt*
+        targetScope;  // nullable, null when 'continue'/'break' used out of loop
 
    public:
     JumpScopeStmt(Token keyword) : Stmt(keyword) {}
@@ -291,7 +326,7 @@ class StringLiteralExp final : public Exp {
 };
 
 class DeclRefExp final : public Exp {
-    Decl* decl = nullptr; // nullable, null means undefined
+    Decl* decl = nullptr;  // nullable, null means undefined
 
    public:
     DeclRefExp(Token identifier, Decl* decl = nullptr);
@@ -400,8 +435,8 @@ class BinaryOpExp final : public Exp {
     Exp* rhs;
 
    public:
-    /// @param lhs Must be IntType, or an error will be reported.
-    /// @param rhs Must be IntType, or an error will be reported.
+    /// @param lhs Must be IntType or CharType, or an error will be reported.
+    /// @param rhs Must be IntType or CharType, or an error will be reported.
     BinaryOpExp(Token opToken, Exp* lhs, Exp* rhs);
 
     Exp* getLhsExp() const { return lhs; }

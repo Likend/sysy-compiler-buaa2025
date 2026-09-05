@@ -30,8 +30,19 @@ class ScopeHashSet {
 
     ~ScopeHashSet() { clean(); }
 
-    ScopeHashSet(const ScopeHashSet&)            = delete;
-    ScopeHashSet& operator=(const ScopeHashSet&) = delete;
+    ScopeHashSet(const ScopeHashSet& other) {
+        for (auto item : other) {
+            insert(item);
+        }
+    }
+    ScopeHashSet& operator=(const ScopeHashSet& other) {
+        if (&other == this) return *this;
+        clean();
+        for (auto item : other) {
+            insert(item);
+        }
+        return *this;
+    }
 
     ScopeHashSet(ScopeHashSet&& other) {
         hash_buckets = std::move(other.hash_buckets);

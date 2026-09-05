@@ -53,7 +53,7 @@ class CSTVisitWorker {
     struct VarDeclGenerator {
         CSTVisitWorker* visitor;
         bool            isConst, isStatic;
-        Type*           type;
+        QualType        type;
 
         using DefRange = CSTNode::CSTNodeEqualRange;
         DefRange defRange;
@@ -73,7 +73,7 @@ class CSTVisitWorker {
         iterator end() { return {this, defRange.end()}; }
     };
     VarDecl* tansformVarDecl(const CSTNode& def, bool isConst, bool isStatic,
-                             Type* type);  // used in VarDeclGenerator
+                             QualType type);  // used in VarDeclGenerator
 
     CompUnit*        visitCompUnit(const CSTNode&);
     FuncDecl*        visitFuncDecl(const CSTNode&);
@@ -122,6 +122,8 @@ class CSTVisitWorker {
    private:
     ASTContext&        ctx;
     SymbolTable<Decl*> symTab;
+
+    FuncDecl* currentFunc = nullptr;
 
     std::stack<Stmt*> breakableScope;
     std::stack<Stmt*> continuableScope;
@@ -462,11 +464,9 @@ CaseBranch* CSTVisitWorker::visitCaseBranch(const CSTNode& node) {
     }
 
     ASSERT_AST_TYPE(CASE_STMT, node);
-    std::variant<CaseBranch::Case, CaseBranch::Default> tag;
+    CaseBranch::Tag tag = CaseBranch::Default{};
     if (const CSTNode* numberNode = node.get(CSTNode::Type::NUMBER)) {
         tag = CaseBranch::Case{visitNumber(*numberNode)};
-    } else {
-        tag = CaseBranch::Default{};
     }
 
     auto* caseBranch = ctx.Make<CaseBranch>(tagToken, tag);
@@ -484,7 +484,20 @@ Stmt* CSTVisitWorker::visitReturnStmt(const CSTNode& node) {
     Exp* exp = nullptr;
     if (const CSTNode* expNode = node.get(CSTNode::Type::EXP)) {
         exp = visitExp(*expNode);
+
+        Type* returnExpectedType =
+            NOT_NULL(currentFunc)->getReturnType().getType();
+        Type* returnActualType = exp->getType();
+
+        if (returnExpectedType != returnActualType) {
+            std::stringstream ss;
+            ss << "Return type " << returnActualType
+               << " does not match declaration " << returnExpectedType;
+            reportError(sysy::ErrorInfo::Type::RETURN_MISMATCH, returnToken,
+                        ss.str());
+        }
     }
+
     return ctx.Make<ReturnStmt>(returnToken, exp);
 }
 
@@ -492,7 +505,13 @@ Stmt* CSTVisitWorker::visitReturnStmt(const CSTNode& node) {
 Stmt* CSTVisitWorker::visitBreakStmt(const CSTNode& node) {
     Token breakToken = node[Token::Type::BREAKTK];
     auto* stmt       = ctx.Make<BreakStmt>(breakToken);
-    stmt->setTargetScope(breakableScope.top());
+    if (breakableScope.empty()) {
+        reportError(sysy::ErrorInfo::Type::BREAK_CONTINUE_OUT_OF_LOOP,
+                    breakToken,
+                    "'break' statement not in loop or switch statement");
+    } else {
+        stmt->setTargetScope(breakableScope.top());
+    }
     return stmt;
 }
 
@@ -500,7 +519,12 @@ Stmt* CSTVisitWorker::visitBreakStmt(const CSTNode& node) {
 Stmt* CSTVisitWorker::visitContinueStmt(const CSTNode& node) {
     Token continueToken = node[Token::Type::CONTINUETK];
     auto* stmt          = ctx.Make<ContinueStmt>(continueToken);
-    stmt->setTargetScope(continuableScope.top());
+    if (continuableScope.empty()) {
+        reportError(ErrorInfo::Type ::BREAK_CONTINUE_OUT_OF_LOOP, continueToken,
+                    "'continue' statement not in loop statement");
+    } else {
+        stmt->setTargetScope(continuableScope.top());
+    }
     return stmt;
 }
 
@@ -538,6 +562,8 @@ Stmt* CSTVisitWorker::visitPrintfStmt(const CSTNode& node) {
         return visitExp(*(expIt++));
     };
 
+    bool isMissingArgument = false;
+
     auto strIt = strLiteral.begin();
     while (strIt != strLiteral.end()) {
         char c = *strIt;
@@ -554,16 +580,11 @@ Stmt* CSTVisitWorker::visitPrintfStmt(const CSTNode& node) {
         }
 
         if (strIt == strLiteral.end()) {
-            reportError(ErrorInfo::Type ::PRINTF_INVALID_STRING, strcon,
-                        "Expect char after '%'");
+            reportError(ErrorInfo::Type::PRINTF_INCOMPLETE_SPECIFIER, strcon,
+                        "Incomplete format specifier");
             goto end;
         }
-        Exp* exp = getExp();
-        if (exp == nullptr) {
-            reportError(ErrorInfo::Type ::PRINTF_MISSING_ARGS, printfToken,
-                        "Missing argument");
-            continue;
-        }
+
         char      op = *strIt;
         FuncDecl* func;
         switch (op) {
@@ -578,14 +599,33 @@ Stmt* CSTVisitWorker::visitPrintfStmt(const CSTNode& node) {
                 break;
             default:
                 std::stringstream ss;
-                ss << "printf encounter unexpeted format code '" << op << '\'';
-                reportError(ErrorInfo::Type::PRINTF_WRONG_FORMAT_CODE, strcon,
+                ss << "Invalid conversion specifier '" << op << '\'';
+                reportError(ErrorInfo::Type::PRINTF_INVALID_SPEDIFIER, strcon,
                             ss.str());
                 continue;
         }
-        emitCall(func, exp);
+        Exp* exp = getExp();
+        if (exp == nullptr) {
+            isMissingArgument = true;
+        } else {
+            emitCall(func, exp);
+        }
     }
 end:
+    if (expIt != expRange.end()) {
+        reportError(ErrorInfo::Type::PRINTF_EXTRA_ARGS, *expIt->firstToken(),
+                    "Data argument not used by format string");
+        do {
+            visitExp(*expIt);
+            ++expIt;
+        } while (expIt != expRange.end());
+    }
+
+    if (isMissingArgument) {
+        reportError(ErrorInfo::Type::PRINTF_INSUFFICIENT_ARGS, printfToken,
+                    "More '%' conversions than data arguments");
+    }
+
     return ret;
 }
 
@@ -648,7 +688,8 @@ CSTVisitWorker::VarDeclGenerator CSTVisitWorker::visitVarDecl(
     bool isConst  = (node.get(Token::Type::CONSTTK) != nullptr);
     bool isStatic = (node.get(Token::Type::STATICTK) != nullptr);
 
-    Type* type = visitBType(node);
+    QualType type = visitBType(node);
+    if (isConst) type.addConst();
 
     auto defRange = node.equal_range(isConst ? CSTNode::Type::CONST_DEF
                                              : CSTNode::Type::VAR_DEF);
@@ -662,7 +703,7 @@ CSTVisitWorker::VarDeclGenerator CSTVisitWorker::visitVarDecl(
     // }
 }
 VarDecl* CSTVisitWorker::tansformVarDecl(const CSTNode& def, bool isConst,
-                                         bool isStatic, Type* type) {
+                                         bool isStatic, QualType type) {
     Token ident  = def[Token::Type::IDENFR];
     auto* varDef = ctx.Make<VarDecl>(type, ident);
     if (isConst) varDef->setConst();
@@ -724,6 +765,7 @@ FuncDecl* CSTVisitWorker::visitFuncDecl(const CSTNode& node) {
     RegistSymbol(identifier, funcDecl);
 
     EnterScope();
+    currentFunc = funcDecl;
 
     // Parse params
     if (const auto* params = node.get(CSTNode::Type::FUNC_PARAMS)) {
@@ -743,9 +785,23 @@ FuncDecl* CSTVisitWorker::visitFuncDecl(const CSTNode& node) {
     funcDecl->EndParams();
 
     // Parse block
-    Block* block = visitBlock(node[CSTNode::Type::BLOCK]);
+    const CSTNode& blockNode = node[CSTNode::Type::BLOCK];
+    Block*         block     = visitBlock(blockNode);
     funcDecl->setBlock(block);
 
+    // Check return statement exist or not
+    if (!returnType->isVoidType()) {
+        auto stmtIsReturn = [](Stmt* stmt) {
+            return dynamic_cast<ReturnStmt*>(stmt) != nullptr;
+        };
+        if (block->empty() || !stmtIsReturn(block->back())) {
+            reportError(ErrorInfo::Type::MISSING_RETURN,
+                        blockNode[Token::Type::RBRACE],
+                        "Non-void function does not return a value");
+        }
+    }
+
+    currentFunc = nullptr;
     PopScope();
 
     return funcDecl;
