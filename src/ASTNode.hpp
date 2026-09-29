@@ -30,11 +30,11 @@ class AstNode {
 
 class Stmt;
 class Decl;
-class Exp : public AstNode {
+class Expr : public AstNode {
     QualType type;
 
    public:
-    Exp(Token keyword, QualType type = Type::getErrorType())
+    Expr(Token keyword, QualType type = Type::getErrorType())
         : AstNode(keyword), type(type) {}
 
     QualType       getQualType() { return type; }
@@ -82,7 +82,7 @@ class VarDecl final : public Decl {
     };
     std::bitset<DECL_FLAG_MAX> flags;
 
-    std::vector<Exp*> initLs;
+    std::vector<Expr*> initLs;
 
    public:
     VarDecl(QualType type, Token identifier) : Decl(identifier, type) {}
@@ -98,14 +98,14 @@ class VarDecl final : public Decl {
     // TODO: remove, use const flag in QualType
     void setConst() { flags[DECL_CONST_FLAG] = true; }
     void setStatic() { flags[DECL_STATIC_FLAG] = true; }
-    void setArray(Exp* arraySize);
+    void setArray(Expr* arraySize);
     void setPointer();
     void setInvalid() { flags[DECL_INVALID_FLAG] = true; }
 
     using init_iterator       = decltype(initLs)::iterator;
     using const_init_iterator = decltype(initLs)::const_iterator;
-    using init_range          = std::vector<Exp*>&;
-    using const_init_range    = const std::vector<Exp*>&;
+    using init_range          = std::vector<Expr*>&;
+    using const_init_range    = const std::vector<Expr*>&;
 
     // clang-format off
     init_iterator       init_begin()       { return initLs.begin(); }
@@ -118,7 +118,7 @@ class VarDecl final : public Decl {
     size_t              init_size()  const { return initLs.size(); }
     // clang-format on
 
-    void init_push_back(Exp* exp) { initLs.push_back(exp); }
+    void init_push_back(Expr* exp) { initLs.push_back(exp); }
 };
 
 class FuncDecl final : public Decl {
@@ -165,11 +165,11 @@ class Stmt : public AstNode {
     Stmt(Token keyword) : AstNode(keyword) {}
 };
 
-class ExpStmt final : public Stmt, public std::vector<Exp*> {
+class ExprStmt final : public Stmt, public std::vector<Expr*> {
    public:
-    ExpStmt(Exp* expr)
-        : Stmt(expr->getKeywordToken()), std::vector<Exp*>({expr}) {}
-    ExpStmt(Token keyword) : Stmt(keyword) {}
+    ExprStmt(Expr* expr)
+        : Stmt(expr->getKeywordToken()), std::vector<Expr*>({expr}) {}
+    ExprStmt(Token keyword) : Stmt(keyword) {}
 };
 
 class BlockStmt final : public Stmt {
@@ -182,51 +182,51 @@ class BlockStmt final : public Stmt {
 };
 
 class IfStmt final : public Stmt {
-    Exp*  cond;
+    Expr* cond;
     Stmt* thenStmt;  // nullable
     Stmt* elseStmt;  // nullable
 
    public:
-    IfStmt(Token ifToken, Exp* ifCond, Stmt* thenStmt, Stmt* elseStmt)
+    IfStmt(Token ifToken, Expr* ifCond, Stmt* thenStmt, Stmt* elseStmt)
         : Stmt(ifToken), cond(ifCond), thenStmt(thenStmt), elseStmt(elseStmt) {}
 
-    Exp*  getCond() const { return cond; }
+    Expr* getCond() const { return cond; }
     Stmt* getThenStmt() const { return thenStmt; }
     Stmt* getElseStmt() const { return elseStmt; }
 };
 
 class WhileStmt final : public Stmt {
-    Exp*  cond;
+    Expr* cond;
     Stmt* stmt = nullptr;  // nullable
 
    public:
-    WhileStmt(Token whileToken, Exp* cond) : Stmt(whileToken), cond(cond) {}
+    WhileStmt(Token whileToken, Expr* cond) : Stmt(whileToken), cond(cond) {}
 
-    Exp*  getCond() const { return cond; }
+    Expr* getCond() const { return cond; }
     Stmt* getStmt() const { return stmt; }
     void  setStmt(Stmt* stmt) { this->stmt = stmt; }
 };
 
-class IntLiteralExp;
+class IntLiteralExpr;
 class CaseBranch final : public AstNode, public std::vector<Stmt*> {
    public:
     struct Case {
-        IntLiteralExp* number;  // Cannot be null
+        IntLiteralExpr* number;  // Cannot be null
     };
     struct Default {};
 
     class Tag {
        private:
-        IntLiteralExp* value;
+        IntLiteralExpr* value;
 
        public:
         Tag(Case c) { value = c.number; }
         Tag(Default) { value = nullptr; }
 
-        bool           isDefault() const { return value == nullptr; }
-        bool           isCase() const { return value != nullptr; }
-        IntLiteralExp* getCaseNumber() const { return NOT_NULL(value); }
-        IntLiteralExp* testCaseNumber() const { return value; }
+        bool            isDefault() const { return value == nullptr; }
+        bool            isCase() const { return value != nullptr; }
+        IntLiteralExpr* getCaseNumber() const { return NOT_NULL(value); }
+        IntLiteralExpr* testCaseNumber() const { return value; }
     };
 
     struct BranchEqual {};
@@ -242,7 +242,7 @@ class CaseBranch final : public AstNode, public std::vector<Stmt*> {
 };
 
 class SwitchStmt final : public Stmt {
-    Exp* exp;
+    Expr* exp;
 
     struct BranchHash {
         size_t operator()(CaseBranch*) const;
@@ -254,7 +254,7 @@ class SwitchStmt final : public Stmt {
     ScopeHashSet<CaseBranch*, BranchHash, BranchEqual> branches;
 
    public:
-    SwitchStmt(Token switchToken, Exp* exp) : Stmt(switchToken), exp(exp) {}
+    SwitchStmt(Token switchToken, Expr* exp) : Stmt(switchToken), exp(exp) {}
 
     void push_back(CaseBranch* branch);
 
@@ -264,7 +264,7 @@ class SwitchStmt final : public Stmt {
     size_t   size() const { return branches.size(); }
     bool     empty() const { return branches.empty(); }
 
-    Exp* getExp() const { return exp; }
+    Expr* getExpr() const { return exp; }
 };
 
 class JumpScopeStmt : public Stmt {
@@ -288,13 +288,13 @@ class ContinueStmt final : public JumpScopeStmt {
 };
 
 class ReturnStmt final : public Stmt {
-    Exp* retExp;  // nullable
+    Expr* retExpr;  // nullable
 
    public:
-    ReturnStmt(Token returnToken, Exp* retExp)
-        : Stmt(returnToken), retExp(retExp) {}
+    ReturnStmt(Token returnToken, Expr* retExpr)
+        : Stmt(returnToken), retExpr(retExpr) {}
 
-    Exp* getReturnExp() const { return retExp; }
+    Expr* getReturnExpr() const { return retExpr; }
 };
 
 class DeclStmt final : public Stmt, public std::vector<Decl*> {
@@ -302,34 +302,34 @@ class DeclStmt final : public Stmt, public std::vector<Decl*> {
     DeclStmt(Token firstToken) : Stmt(firstToken) {}
 };
 
-class IntLiteralExp final : public Exp {
+class IntLiteralExpr final : public Expr {
     std::int32_t value;
 
    public:
-    IntLiteralExp(Token intcon, Type* intType)
-        : Exp(intcon, intType), value(intcon.evaluateIntLiteral()) {}
+    IntLiteralExpr(Token intcon, Type* intType)
+        : Expr(intcon, intType), value(intcon.evaluateIntLiteral()) {}
 
     Token        getValueToken() const { return getKeywordToken(); }
     std::int32_t getValue() const { return value; }
 };
 
-class StringLiteralExp final : public Exp {
+class StringLiteralExpr final : public Expr {
     std::string value;
 
    public:
-    StringLiteralExp(Token strcon)
-        : StringLiteralExp(strcon, strcon.evaluateStrLiteral()) {}
-    StringLiteralExp(Token keyword, std::string value);
+    StringLiteralExpr(Token strcon)
+        : StringLiteralExpr(strcon, strcon.evaluateStrLiteral()) {}
+    StringLiteralExpr(Token keyword, std::string value);
 
     Token              getValueToken() const { return getKeywordToken(); }
     const std::string& getValue() const { return value; }
 };
 
-class DeclRefExp final : public Exp {
+class DeclRefExpr final : public Expr {
     Decl* decl = nullptr;  // nullable, null means undefined
 
    public:
-    DeclRefExp(Token identifier, Decl* decl = nullptr);
+    DeclRefExpr(Token identifier, Decl* decl = nullptr);
 
     Token            getIdentifier() const { return getKeywordToken(); }
     std::string_view getName() const { return getIdentifier().content; }
@@ -339,7 +339,7 @@ class DeclRefExp final : public Exp {
     bool  isLinkedDecl() const { return decl != nullptr; }
 };
 
-class CastExpr final : public Exp {
+class CastExpr final : public Expr {
    public:
     enum CastKind {
         LValueToRValue,          ///< 左值转右值
@@ -349,32 +349,32 @@ class CastExpr final : public Exp {
     };
 
    private:
-    Exp*     expr;
+    Expr*    expr;
     CastKind kind;
 
    public:
-    CastExpr(Exp* expr, QualType targetType, CastKind kind)
-        : Exp(expr->getKeywordToken(), targetType), expr(expr), kind(kind) {}
+    CastExpr(Expr* expr, QualType targetType, CastKind kind)
+        : Expr(expr->getKeywordToken(), targetType), expr(expr), kind(kind) {}
 
-    Exp*     getBaseExpr() const { return expr; }
+    Expr*    getBaseExpr() const { return expr; }
     CastKind getKind() const { return kind; }
 
     QualType getSourceType() const { return expr->getQualType(); }
     QualType getDestType() const { return getQualType(); }
 };
 
-class FuncCallExp final : public Exp {
+class FuncCallExpr final : public Expr {
    private:
-    Exp* func;
+    Expr* func;
 
-    std::vector<Exp*> paramsLs;
+    std::vector<Expr*> paramsLs;
 
    public:
     /// @param func Must be PointerType of a FunctionType, or an error will be
     /// reported
-    FuncCallExp(Exp* func);
+    FuncCallExpr(Expr* func);
 
-    Exp* getFuncExpr() const { return func; }
+    Expr* getFuncExpr() const { return func; }
 
     using param_iterator       = decltype(paramsLs)::iterator;
     using const_param_iterator = decltype(paramsLs)::const_iterator;
@@ -391,26 +391,26 @@ class FuncCallExp final : public Exp {
     bool                 param_empty() const { return paramsLs.empty(); }
     // clang-format on
 
-    void params_push_back(Exp* exp) { paramsLs.push_back(NOT_NULL(exp)); }
+    void params_push_back(Expr* exp) { paramsLs.push_back(NOT_NULL(exp)); }
     /// Raise error when param mismatch
     void EndParams();
 };
 
-class ArrayAccessExp final : public Exp {
+class ArrayAccessExpr final : public Expr {
    private:
-    Exp* base;
-    Exp* index;
+    Expr* base;
+    Expr* index;
 
    public:
     /// @param base Must be PointerType, or an error will be reported.
     /// @param index Must be IntType, or an error will be reported.
-    ArrayAccessExp(Token lbrack, Exp* base, Exp* index);
+    ArrayAccessExpr(Token lbrack, Expr* base, Expr* index);
 
-    Exp* getBaseExp() const { return base; }
-    Exp* getIndexExp() const { return index; }
+    Expr* getBaseExpr() const { return base; }
+    Expr* getIndexExpr() const { return index; }
 };
 
-class BinaryOpExp final : public Exp {
+class BinaryOpExpr final : public Expr {
    public:
 #define CONVERT(type) type = static_cast<int>(Token::Type::type)
     enum class Op {
@@ -431,22 +431,22 @@ class BinaryOpExp final : public Exp {
     };
 
    private:
-    Exp* lhs;
-    Exp* rhs;
+    Expr* lhs;
+    Expr* rhs;
 
    public:
     /// @param lhs Must be IntType or CharType, or an error will be reported.
     /// @param rhs Must be IntType or CharType, or an error will be reported.
-    BinaryOpExp(Token opToken, Exp* lhs, Exp* rhs);
+    BinaryOpExpr(Token opToken, Expr* lhs, Expr* rhs);
 
-    Exp* getLhsExp() const { return lhs; }
-    Exp* getRhsExp() const { return rhs; }
+    Expr* getLhsExpr() const { return lhs; }
+    Expr* getRhsExpr() const { return rhs; }
 
     Token getOperatorToken() const { return getKeywordToken(); }
     Op getOperator() const { return static_cast<Op>(getOperatorToken().type); }
 };
 
-class UnaryOpExp final : public Exp {
+class UnaryOpExpr final : public Expr {
    public:
     enum class Op {
         CONVERT(PLUS),  // '+'
@@ -456,13 +456,13 @@ class UnaryOpExp final : public Exp {
 #undef CONVERT
 
    private:
-    Exp* expr;
+    Expr* expr;
 
    public:
     /// @param expr Must be IntType, or an error will be reported.
-    UnaryOpExp(Token opToken, Exp* expr);
+    UnaryOpExpr(Token opToken, Expr* expr);
 
-    Exp* getExp() const { return expr; }
+    Expr* getExpr() const { return expr; }
 
     Token getOperatorToken() const { return getKeywordToken(); }
     Op getOperator() const { return static_cast<Op>(getOperatorToken().type); }

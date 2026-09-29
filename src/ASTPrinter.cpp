@@ -28,7 +28,7 @@ class ASTPrinterWorker {
     void printFuncDecl(FuncDecl*);
 
     void printStmt(Stmt*);
-    void printExprStmt(ExpStmt*);
+    void printExprStmt(ExprStmt*);
     void printBlockStmt(BlockStmt*);
     void printIfStmt(IfStmt*);
     void printWhileStmt(WhileStmt*);
@@ -38,15 +38,15 @@ class ASTPrinterWorker {
     void printReturnStmt(ReturnStmt*);
     void printDeclStmt(DeclStmt*);
 
-    void printExpr(Exp*);
-    void printIntLiteralExpr(IntLiteralExp*);
-    void printStringLiteralExpr(StringLiteralExp*);
-    void printDeclRefExpr(DeclRefExp*);
+    void printExpr(Expr*);
+    void printIntLiteralExpr(IntLiteralExpr*);
+    void printStringLiteralExpr(StringLiteralExpr*);
+    void printDeclRefExpr(DeclRefExpr*);
     void printCastExpr(CastExpr*);
-    void printFuncCallExpr(FuncCallExp*);
-    void printArrayAccessExpr(ArrayAccessExp*);
-    void printBinaryOpExpr(BinaryOpExp*);
-    void printUnaryOpExpr(UnaryOpExp*);
+    void printFuncCallExpr(FuncCallExpr*);
+    void printArrayAccessExpr(ArrayAccessExpr*);
+    void printBinaryOpExpr(BinaryOpExpr*);
+    void printUnaryOpExpr(UnaryOpExpr*);
 
    private:
     void printASTNode(AstNode* node, const char* name, QualType type = {});
@@ -109,7 +109,7 @@ void ASTPrinterWorker::printVarDecl(VarDecl* vd) {
     os << '\n';
 
     level++;
-    for (Exp* init : vd->inits()) {
+    for (Expr* init : vd->inits()) {
         printExpr(init);
     }
     level--;
@@ -127,7 +127,7 @@ void ASTPrinterWorker::printFuncDecl(FuncDecl* fd) {
 }
 
 void ASTPrinterWorker::printStmt(Stmt* s) {
-    if (auto* es = dynamic_cast<ExpStmt*>(s)) {
+    if (auto* es = dynamic_cast<ExprStmt*>(s)) {
         printExprStmt(es);
     } else if (auto* bs = dynamic_cast<BlockStmt*>(s)) {
         printBlockStmt(bs);
@@ -149,12 +149,12 @@ void ASTPrinterWorker::printStmt(Stmt* s) {
         UNREACHABLE();
     }
 }
-void ASTPrinterWorker::printExprStmt(ExpStmt* es) {
+void ASTPrinterWorker::printExprStmt(ExprStmt* es) {
     printASTNode(es, "ExprStmt");
     os << '\n';
 
     level++;
-    for (Exp* e : *es) {
+    for (Expr* e : *es) {
         printExpr(e);
     }
     level--;
@@ -223,7 +223,7 @@ void ASTPrinterWorker::printReturnStmt(ReturnStmt* rs) {
     printASTNode(rs, "ReturnStmt");
     os << '\n';
     level++;
-    if (Exp* expr = rs->getReturnExp()) {
+    if (Expr* expr = rs->getReturnExpr()) {
         printExpr(expr);
     } else {
         os << " <null>\n";
@@ -238,38 +238,38 @@ void ASTPrinterWorker::printDeclStmt(DeclStmt* ds) {
     level--;
 }
 
-void ASTPrinterWorker::printExpr(Exp* expr) {
-    if (auto* ile = dynamic_cast<IntLiteralExp*>(expr)) {
+void ASTPrinterWorker::printExpr(Expr* expr) {
+    if (auto* ile = dynamic_cast<IntLiteralExpr*>(expr)) {
         printIntLiteralExpr(ile);
-    } else if (auto* sle = dynamic_cast<StringLiteralExp*>(expr)) {
+    } else if (auto* sle = dynamic_cast<StringLiteralExpr*>(expr)) {
         printStringLiteralExpr(sle);
-    } else if (auto* dre = dynamic_cast<DeclRefExp*>(expr)) {
+    } else if (auto* dre = dynamic_cast<DeclRefExpr*>(expr)) {
         printDeclRefExpr(dre);
     } else if (auto* ce = dynamic_cast<CastExpr*>(expr)) {
         printCastExpr(ce);
-    } else if (auto* fce = dynamic_cast<FuncCallExp*>(expr)) {
+    } else if (auto* fce = dynamic_cast<FuncCallExpr*>(expr)) {
         printFuncCallExpr(fce);
-    } else if (auto* aae = dynamic_cast<ArrayAccessExp*>(expr)) {
+    } else if (auto* aae = dynamic_cast<ArrayAccessExpr*>(expr)) {
         printArrayAccessExpr(aae);
-    } else if (auto* boe = dynamic_cast<BinaryOpExp*>(expr)) {
+    } else if (auto* boe = dynamic_cast<BinaryOpExpr*>(expr)) {
         printBinaryOpExpr(boe);
-    } else if (auto* uoe = dynamic_cast<UnaryOpExp*>(expr)) {
+    } else if (auto* uoe = dynamic_cast<UnaryOpExpr*>(expr)) {
         printUnaryOpExpr(uoe);
     } else {
         UNREACHABLE();
     }
 }
-void ASTPrinterWorker::printIntLiteralExpr(IntLiteralExp* ile) {
+void ASTPrinterWorker::printIntLiteralExpr(IntLiteralExpr* ile) {
     printASTNode(ile, "IntLiteralExpr", ile->getQualType());
     os << ' ' << ile->getValue() << '\n';
 }
-void ASTPrinterWorker::printStringLiteralExpr(StringLiteralExp* sle) {
+void ASTPrinterWorker::printStringLiteralExpr(StringLiteralExpr* sle) {
     printASTNode(sle, "StringLiteralExpr", sle->getQualType());
     os << " \"";
     printEscapeString(sle->getValue());
     os << "\"\n";
 }
-void ASTPrinterWorker::printDeclRefExpr(DeclRefExp* dre) {
+void ASTPrinterWorker::printDeclRefExpr(DeclRefExpr* dre) {
     printASTNode(dre, "DeclRefExpr", dre->getQualType());
     os << " ref " << dre->getDecl()->getName() << '\n';
 }
@@ -294,43 +294,43 @@ void ASTPrinterWorker::printCastExpr(CastExpr* ce) {
     printExpr(ce->getBaseExpr());
     level--;
 }
-void ASTPrinterWorker::printFuncCallExpr(FuncCallExp* fce) {
+void ASTPrinterWorker::printFuncCallExpr(FuncCallExpr* fce) {
     printASTNode(fce, "FuncCallExpr", fce->getQualType());
     os << '\n';
 
     level++;
     printExpr(fce->getFuncExpr());
-    for (Exp* param : fce->params()) {
+    for (Expr* param : fce->params()) {
         printExpr(param);
     }
     level--;
 }
-void ASTPrinterWorker::printArrayAccessExpr(ArrayAccessExp* aae) {
+void ASTPrinterWorker::printArrayAccessExpr(ArrayAccessExpr* aae) {
     printASTNode(aae, "ArrayAccessExpr", aae->getQualType());
     os << '\n';
 
     level++;
-    printExpr(aae->getBaseExp());
-    printExpr(aae->getIndexExp());
+    printExpr(aae->getBaseExpr());
+    printExpr(aae->getIndexExpr());
     level--;
 }
-void ASTPrinterWorker::printBinaryOpExpr(BinaryOpExp* boe) {
+void ASTPrinterWorker::printBinaryOpExpr(BinaryOpExpr* boe) {
     printASTNode(boe, "BinaryOpExpr", boe->getQualType());
     os << ' ' << boe->getOperatorToken().type;
     os << '\n';
 
     level++;
-    printExpr(boe->getLhsExp());
-    printExpr(boe->getRhsExp());
+    printExpr(boe->getLhsExpr());
+    printExpr(boe->getRhsExpr());
     level--;
 }
-void ASTPrinterWorker::printUnaryOpExpr(UnaryOpExp* uoe) {
+void ASTPrinterWorker::printUnaryOpExpr(UnaryOpExpr* uoe) {
     printASTNode(uoe, "UnaryOpExpr", uoe->getQualType());
     os << ' ' << uoe->getOperatorToken().type;
     os << '\n';
 
     level++;
-    printExpr(uoe->getExp());
+    printExpr(uoe->getExpr());
     level--;
 }
 

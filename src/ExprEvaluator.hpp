@@ -31,7 +31,7 @@ class ExprConstEvaluator {
         Success getSuccess() const { return get<Success>(); }
     };
 
-    result operator()(Exp*);
+    result operator()(Expr*);
 
    private:
     struct AccessPathPart {
@@ -45,15 +45,15 @@ class ExprConstEvaluator {
     };
     using AccessPath = std::vector<AccessPathPart>;
 
-    result eval(Exp*, AccessPath);
-    result eval(IntLiteralExp*, AccessPath);
-    result eval(StringLiteralExp*, AccessPath);
-    result eval(DeclRefExp*, AccessPath);
+    result eval(Expr*, AccessPath);
+    result eval(IntLiteralExpr*, AccessPath);
+    result eval(StringLiteralExpr*, AccessPath);
+    result eval(DeclRefExpr*, AccessPath);
     result eval(CastExpr*, AccessPath);
-    result eval(FuncCallExp*, AccessPath);
-    result eval(ArrayAccessExp*, AccessPath);
-    result eval(BinaryOpExp*, AccessPath);
-    result eval(UnaryOpExp*, AccessPath);
+    result eval(FuncCallExpr*, AccessPath);
+    result eval(ArrayAccessExpr*, AccessPath);
+    result eval(BinaryOpExpr*, AccessPath);
+    result eval(UnaryOpExpr*, AccessPath);
 };
 
 class ExprValueEvaluator {
@@ -68,26 +68,26 @@ class ExprValueEvaluator {
         ir::Value* value;
     };
 
-    result evalRValue(Exp*);
-    result evalRValue(IntLiteralExp*);
-    result evalRValue(StringLiteralExp*);
+    result evalRValue(Expr*);
+    result evalRValue(IntLiteralExpr*);
+    result evalRValue(StringLiteralExpr*);
     result evalRValue(CastExpr*);
-    result evalRValue(FuncCallExp*);
-    result evalRValue(DeclRefExp*);
-    result evalRValue(ArrayAccessExp*);
-    result evalRValue(BinaryOpExp*);
-    result evalRValue(UnaryOpExp*);
+    result evalRValue(FuncCallExpr*);
+    result evalRValue(DeclRefExpr*);
+    result evalRValue(ArrayAccessExpr*);
+    result evalRValue(BinaryOpExpr*);
+    result evalRValue(UnaryOpExpr*);
 
     /// Evaluater AstNode as L-value expressions.
     /// @return An address value for this L-value.
-    result evalLValue(Exp*);
-    result evalLValue(DeclRefExp*);
-    result evalLValue(ArrayAccessExp*);
+    result evalLValue(Expr*);
+    result evalLValue(DeclRefExpr*);
+    result evalLValue(ArrayAccessExpr*);
 
-    void evalCondition(Exp*, ir::BasicBlock* trueBB, ir::BasicBlock* falseBB);
-    void evalConditionAnd(BinaryOpExp*, ir::BasicBlock* trueBB,
+    void evalCondition(Expr*, ir::BasicBlock* trueBB, ir::BasicBlock* falseBB);
+    void evalConditionAnd(BinaryOpExpr*, ir::BasicBlock* trueBB,
                           ir::BasicBlock* falseBB);
-    void evalConditionOr(BinaryOpExp*, ir::BasicBlock* trueBB,
+    void evalConditionOr(BinaryOpExpr*, ir::BasicBlock* trueBB,
                          ir::BasicBlock* falseBB);
 
    private:

@@ -13,19 +13,19 @@
 
 using namespace sysy;
 
-StringLiteralExp::StringLiteralExp(Token keyword, std::string value)
-    : Exp(keyword), value(std::move(value)) {
+StringLiteralExpr::StringLiteralExpr(Token keyword, std::string value)
+    : Expr(keyword), value(std::move(value)) {
     size_t size = this->value.size() + 1;
     setQualType(ArrayType::get(Type::getCharType(), size));
 }
 
-DeclRefExp::DeclRefExp(Token identifier, Decl* decl) : Exp(identifier) {
+DeclRefExpr::DeclRefExpr(Token identifier, Decl* decl) : Expr(identifier) {
     ASSERT(identifier.type == Token::Type::IDENFR ||
            identifier.type == Token::Type::PRINTFTK);
     if (decl) setQualType(decl->getQualType());
 }
 
-void DeclRefExp::LinkDecl(Decl* decl) {
+void DeclRefExpr::LinkDecl(Decl* decl) {
     this->decl = decl;
     if (decl) setQualType(decl->getQualType());
 }
@@ -36,7 +36,7 @@ std::optional<size_t> VarDecl::getArraySize() {
     return arrayType->getSize();
 }
 
-void VarDecl::setArray(Exp* arraySize) {
+void VarDecl::setArray(Expr* arraySize) {
     NOT_NULL(arraySize);
 
     QualType baseType = getQualType();
@@ -69,8 +69,8 @@ void FuncDecl::EndParams() {
     setQualType(type);
 }
 
-FuncCallExp::FuncCallExp(Exp* func)
-    : Exp(NOT_NULL(func)->getKeywordToken()), func(func) {
+FuncCallExpr::FuncCallExpr(Expr* func)
+    : Expr(NOT_NULL(func)->getKeywordToken()), func(func) {
     QualType type = func->getQualType();
     if (auto* pTy = dynamic_cast<PointerType*>(type.getType())) {
         if (auto* fTy =
@@ -86,7 +86,7 @@ FuncCallExp::FuncCallExp(Exp* func)
                 func->getKeywordToken(), ss.str());
 }
 
-void FuncCallExp::EndParams() {
+void FuncCallExpr::EndParams() {
     auto* funcType     = NOT_NULL(dynamic_cast<PointerType*>(func->getType()));
     auto* functionType = NOT_NULL(
         dynamic_cast<FunctionType*>(funcType->getPointeeType().getType()));
@@ -119,8 +119,8 @@ void FuncCallExp::EndParams() {
     }
 }
 
-ArrayAccessExp::ArrayAccessExp(Token lbrack, Exp* base, Exp* index)
-    : Exp(lbrack), base(NOT_NULL(base)), index(NOT_NULL(index)) {
+ArrayAccessExpr::ArrayAccessExpr(Token lbrack, Expr* base, Expr* index)
+    : Expr(lbrack), base(NOT_NULL(base)), index(NOT_NULL(index)) {
     // Evaluate type
     if (auto* pty = dynamic_cast<PointerType*>(base->getType())) {
         if (index->getQualType()->isIntType()) {
@@ -142,8 +142,8 @@ ArrayAccessExp::ArrayAccessExp(Token lbrack, Exp* base, Exp* index)
     }
 }
 
-BinaryOpExp::BinaryOpExp(Token opToken, Exp* lhs, Exp* rhs)
-    : Exp(opToken), lhs(NOT_NULL(lhs)), rhs(NOT_NULL(rhs)) {
+BinaryOpExpr::BinaryOpExpr(Token opToken, Expr* lhs, Expr* rhs)
+    : Expr(opToken), lhs(NOT_NULL(lhs)), rhs(NOT_NULL(rhs)) {
     QualType lTy      = lhs->getQualType();
     QualType rTy      = rhs->getQualType();
     QualType exprType = getQualType();  // Default type is ErrorType
@@ -186,8 +186,8 @@ BinaryOpExp::BinaryOpExp(Token opToken, Exp* lhs, Exp* rhs)
     }
 }
 
-UnaryOpExp::UnaryOpExp(Token opToken, Exp* expr)
-    : Exp(opToken), expr(NOT_NULL(expr)) {
+UnaryOpExpr::UnaryOpExpr(Token opToken, Expr* expr)
+    : Expr(opToken), expr(NOT_NULL(expr)) {
     QualType type = expr->getQualType().getUnqualifiedType();
     if (type->isIntType() || type->isCharType()) {
         setQualType(type);

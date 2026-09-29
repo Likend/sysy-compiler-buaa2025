@@ -37,7 +37,7 @@ class IRGenWorker {
     void visitFuncDecl(FuncDecl*);
     void visitBlock(Block*);
     void visitStmt(Stmt*);
-    void visitStmt(ExpStmt*);
+    void visitStmt(ExprStmt*);
     void visitStmt(BlockStmt*);
     void visitStmt(IfStmt*);
     void visitStmt(WhileStmt*);
@@ -130,7 +130,7 @@ ir::Constant* IRGenWorker::PrepareGlobalArrayInitializer(
 
     std::vector<ir::Constant*> initConstants(arrTy->getSize(), constZero);
     for (size_t i = 0; i < std::min(vd->init_size(), arrTy->getSize()); i++) {
-        Exp* currInitExpr = vd->inits()[i];
+        Expr* currInitExpr = vd->inits()[i];
         auto eval         = exprConstEvaluator(currInitExpr);
         if (eval) {
             initConstants[i] = ir::ConstantInt::get(builder.getInt32Ty(),
@@ -156,7 +156,7 @@ ir::Constant* IRGenWorker::PrepareGlobalVarInitializer(
     if (vd->init_empty()) return constZero;
 
     ASSERT(vd->init_size() == 1);
-    Exp* currInitExpr = vd->inits()[0];
+    Expr* currInitExpr = vd->inits()[0];
     auto eval         = exprConstEvaluator(currInitExpr);
     if (eval) {
         ASSERT(allocTy->isIntegerTy());
@@ -183,14 +183,14 @@ void IRGenWorker::visitLocalVarDecl(VarDecl* vd) {
             ir::Value* currInitAddr =
                 builder.CreateGEP(baseTy, allocAddr, {builder.getInt32(i)},
                                   "ptr.arr." + std::to_string(i));
-            Exp*       currInitExpr = vd->inits()[i];
+            Expr*       currInitExpr = vd->inits()[i];
             ir::Value* currInitVal =
                 exprValueEvaluator.evalRValue(currInitExpr).value;
             builder.CreateStore(currInitVal, currInitAddr);
         }
     } else {
         if (vd->init_size() > 0) {
-            Exp*       initExpr = vd->inits()[0];
+            Expr*       initExpr = vd->inits()[0];
             ir::Value* initVal  = exprValueEvaluator.evalRValue(initExpr).value;
             builder.CreateStore(initVal, allocAddr);
         } else {
@@ -242,7 +242,7 @@ void IRGenWorker::visitBlock(Block* b) {
 
 void IRGenWorker::visitStmt(Stmt* s) {
     if (s == nullptr) return;  // Empty stmt
-    if (auto* es = dynamic_cast<ExpStmt*>(s)) {
+    if (auto* es = dynamic_cast<ExprStmt*>(s)) {
         visitStmt(es);
     } else if (auto* bs = dynamic_cast<BlockStmt*>(s)) {
         visitStmt(bs);
@@ -265,8 +265,8 @@ void IRGenWorker::visitStmt(Stmt* s) {
     }
 }
 
-void IRGenWorker::visitStmt(ExpStmt* es) {
-    for (Exp* expr : *es) {
+void IRGenWorker::visitStmt(ExprStmt* es) {
+    for (Expr* expr : *es) {
         exprValueEvaluator.evalRValue(expr);
     }
 }
@@ -310,7 +310,7 @@ void IRGenWorker::visitStmt(IfStmt* is) {
 }
 
 void IRGenWorker::visitStmt(WhileStmt* ws) {
-    Exp*  cond = ws->getCond();
+    Expr*  cond = ws->getCond();
     Stmt* stmt = ws->getStmt();
 
     ir::BasicBlock* condBB = ir::BasicBlock::Create(
@@ -352,7 +352,7 @@ void IRGenWorker::visitStmt(ContinueStmt* cs) {
 }
 
 void IRGenWorker::visitStmt(ReturnStmt* rs) {
-    Exp*       retExpr = rs->getReturnExp();
+    Expr*       retExpr = rs->getReturnExpr();
     ir::Value* retVal  = exprValueEvaluator.evalRValue(retExpr).value;
     builder.CreateRet(retVal);
 }
