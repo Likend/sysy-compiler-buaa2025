@@ -100,7 +100,7 @@ class BasicBlock final : public Value,
     succ_range          successors()       { return getTerminator()->successors(); }
     const_succ_range    successors() const { return getTerminator()->successors(); }
     bool                succ_empty() const { return getTerminator()->succ_empty(); }
-    size_t              succ_size()  const { return getTerminator()->succ_size(); }
+    std::size_t         succ_size()  const { return getTerminator()->succ_size(); }
     // clang-format on
 };
 }  // namespace ir

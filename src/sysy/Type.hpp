@@ -74,7 +74,7 @@ class QualType {
 
 template <>
 struct std::hash<sysy::QualType> {
-    size_t operator()(sysy::QualType type) const {
+    std::size_t operator()(sysy::QualType type) const {
         return static_cast<size_t>(type.value);
     }
 };
@@ -116,17 +116,17 @@ class PointerType : public Type {
 };
 
 class ArrayType : public Type {
-    const QualType baseType;
-    const size_t   size;
+    const QualType    baseType;
+    const std::size_t size;
 
-    ArrayType(QualType baseType, size_t size)
+    ArrayType(QualType baseType, std::size_t size)
         : baseType(baseType), size(size) {}
 
    public:
-    static ArrayType* get(QualType baseType, size_t size);
+    static ArrayType* get(QualType baseType, std::size_t size);
 
-    QualType getBaseType() const { return baseType; }
-    size_t   getSize() const { return size; }
+    QualType    getBaseType() const { return baseType; }
+    std::size_t getSize() const { return size; }
 
     PointerType* decayToPointerType() const {
         return PointerType::get(getBaseType());
@@ -149,7 +149,7 @@ class FunctionType : public Type {
                              ConstArray<QualType> paramTypes);
 
     QualType getReturnType() const { return returnType; }
-    QualType getParamType(size_t i) const { return paramTypes[i]; }
+    QualType getParamType(std::size_t i) const { return paramTypes[i]; }
 
     using param_iterator = QualType*;
     using param_range    = iterator_range<param_iterator>;

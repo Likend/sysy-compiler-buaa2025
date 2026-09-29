@@ -7,7 +7,7 @@
 
 #include "util/Demangle.hpp"
 
-static constexpr size_t stackMaxDepth = 256;
+static constexpr std::size_t stackMaxDepth = 256;
 
 #ifdef _WIN32
 // Windows implemetation.
@@ -95,7 +95,7 @@ static void PrintStackInfo(std::ostream& os = std::cerr) {
     IMAGEHLP_LINE64 line;
     line.SizeOfStruct = sizeof(IMAGEHLP_LINE64);
 
-    for (size_t i = 0; i < stackMaxDepth; i++) {
+    for (std::size_t i = 0; i < stackMaxDepth; i++) {
         DWORD64 addr = framesStorage[i];
         if (addr == 0) break;
         DWORD displacement = 0;
@@ -249,7 +249,7 @@ static void PrintStackInfo(std::ostream& os = std::cerr) {
         return;
     }
 
-    for (size_t i = 0; i < stackMaxDepth; ++i) {
+    for (std::size_t i = 0; i < stackMaxDepth; ++i) {
         void* addr = framesStorage[i];
         if (addr == nullptr) {
             break;

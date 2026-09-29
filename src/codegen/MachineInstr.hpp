@@ -83,9 +83,9 @@ class MachineInstr : public MachineInstrNode {
     ~MachineInstr();
 
     unsigned              getOpcode() const { return desc.opcode; }
-    size_t                getNumOperands() const { return desc.operandsNum; }
-    MachineOperand&       getOperand(size_t i) { return ops[i]; }
-    const MachineOperand& getOperand(size_t i) const { return ops[i]; }
+    std::size_t           getNumOperands() const { return desc.operandsNum; }
+    MachineOperand&       getOperand(std::size_t i) { return ops[i]; }
+    const MachineOperand& getOperand(std::size_t i) const { return ops[i]; }
 
     using mop_iterator       = MachineOperand*;
     using const_mop_iterator = const MachineOperand*;

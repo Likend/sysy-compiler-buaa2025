@@ -18,7 +18,8 @@ class ScopeHashSet {
     };
 
    public:
-    ScopeHashSet(size_t capacity = 256, Hash hash = Hash{}, Pred pred = Pred{})
+    ScopeHashSet(std::size_t capacity = 256, Hash hash = Hash{},
+                 Pred pred = Pred{})
         : hash(hash), pred(pred) {
         assert(capacity >= 1);
         head  = new Node*;
@@ -75,14 +76,14 @@ class ScopeHashSet {
         return *this;
     }
 
-    size_t size() const noexcept { return _size; }
-    bool   empty() const noexcept { return _size == 0; }
+    std::size_t size() const noexcept { return _size; }
+    bool        empty() const noexcept { return _size == 0; }
 
-    size_t bucket_count() const noexcept { return hash_buckets.size(); }
+    std::size_t bucket_count() const noexcept { return hash_buckets.size(); }
 
     // modify the return value may effect the hash.
     Value& insert(Value value) {
-        size_t bucket_index = hash(value) % bucket_count();
+        std::size_t bucket_index = hash(value) % bucket_count();
 
         Node* new_node = new Node{std::move(value)};
 
@@ -104,7 +105,7 @@ class ScopeHashSet {
         insert(Value{std::forward<Args>(args)...});
     }
 
-    void rehash(size_t new_capacity) {
+    void rehash(std::size_t new_capacity) {
         // Prevent rehashing to a smaller or equal size (no-op if not growing)
         if (new_capacity <= hash_buckets.size()) return;
 
@@ -112,7 +113,7 @@ class ScopeHashSet {
 
         for (Node* current = *head; current != nullptr;
              current       = current->scope_next) {
-            size_t new_bucket_index = hash(current->value) % new_capacity;
+            std::size_t new_bucket_index = hash(current->value) % new_capacity;
             // current->hash_next = nullptr;
             // current->hash_prev = nullptr;
             insert_in_bucket(&new_buckets[new_bucket_index], current);
@@ -183,8 +184,8 @@ class ScopeHashSet {
 
     template <typename SearchKey>
     iterator find(const SearchKey& key) const {
-        size_t bucket_index = hash(key) % bucket_count();
-        Node*  node         = search_in_bucket(bucket_index, key);
+        std::size_t bucket_index = hash(key) % bucket_count();
+        Node*       node         = search_in_bucket(bucket_index, key);
         return {node};
     }
 
@@ -244,8 +245,8 @@ class ScopeHashSet {
 
     template <typename SearchKey>
     EqualRange<SearchKey> equal_range(const SearchKey& key) const {
-        size_t bucket_index = hash(key) % bucket_count();
-        Node*  node         = search_in_bucket(bucket_index, key);
+        std::size_t bucket_index = hash(key) % bucket_count();
+        Node*       node         = search_in_bucket(bucket_index, key);
         return EqualRange<SearchKey>{node, pred, key};
     }
 
@@ -255,13 +256,14 @@ class ScopeHashSet {
 
     std::vector<Node*> hash_buckets;  // 哈希桶数组
 
-    size_t _size = 0;
+    std::size_t _size = 0;
 
     Hash hash;
     Pred pred;
 
     template <typename SearchKey>
-    Node* search_in_bucket(size_t bucket_index, const SearchKey& key) const {
+    Node* search_in_bucket(std::size_t      bucket_index,
+                           const SearchKey& key) const {
         // 遍历哈希桶中的链表查找符号
         Node* node = hash_buckets[bucket_index];
         while (node != nullptr && !pred(node->value, key)) {

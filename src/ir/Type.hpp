@@ -90,11 +90,11 @@ class FunctionType : public Type {
     param_range    params() const {
         return param_range{param_begin(), param_end()};
     }
-    Type* getParamType(size_t i) const {
+    Type* getParamType(std::size_t i) const {
         ASSERT(i < getNumParams());
         return containedTys[i + 1];
     }
-    size_t getNumParams() const { return containedTys.size() - 1; }
+    std::size_t getNumParams() const { return containedTys.size() - 1; }
 
     Type* getReturnType() const { return containedTys[0]; }
 };
@@ -102,18 +102,18 @@ static_assert(sizeof(Type) == sizeof(FunctionType));
 
 class ArrayType : public Type {
     friend class LLVMContextImpl;
-    explicit ArrayType(Type* elemType, size_t elemNum)
+    explicit ArrayType(Type* elemType, std::size_t elemNum)
         : Type(elemType->getContext(), ArrayTyID) {
         containedTys.push_back(elemType);
         subclassData = elemNum;
     }
 
    public:
-    static ArrayType* get(Type*  elemType,  // support: int
-                          size_t elemNum);
+    static ArrayType* get(Type*       elemType,  // support: int
+                          std::size_t elemNum);
 
-    size_t getNumElements() const { return subclassData; }
-    Type*  getElementType() const { return containedTys[0]; }
+    std::size_t getNumElements() const { return subclassData; }
+    Type*       getElementType() const { return containedTys[0]; }
 };
 static_assert(sizeof(Type) == sizeof(ArrayType));
 

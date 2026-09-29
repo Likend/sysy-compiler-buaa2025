@@ -41,7 +41,7 @@ class PhysicalRegPool {
     BitSet<32> freeMask() const { return availableMask & (~activeMask); }
 
    public:
-    constexpr static size_t TOTAL_REG_NUM = 32;
+    constexpr static std::size_t TOTAL_REG_NUM = 32;
 
     explicit PhysicalRegPool(std::initializer_list<Register> availableRegs) {
         for (auto reg : availableRegs) {
@@ -54,10 +54,10 @@ class PhysicalRegPool {
         // 计算当前既在配置中、又没有被占用的寄存器
         BitSet<32> free = freeMask();
 
-        size_t reg = free.find_first();
-        if (reg != static_cast<size_t>(-1)) {
+        std::size_t reg = free.find_first();
+        if (reg != static_cast<std::size_t>(-1)) {
             Register ret{Register::PhysicalRegister,
-                         static_cast<uint32_t>(reg)};
+                         static_cast<std::uint32_t>(reg)};
             activate(ret);
             return ret;
         } else {
@@ -95,8 +95,8 @@ class PhysicalRegPool {
         regs.reserve(TOTAL_REG_NUM);
         auto temp = availableMask;
 
-        size_t regIdx;
-        while ((regIdx = temp.find_first()) != static_cast<size_t>(-1)) {
+        std::size_t regIdx;
+        while ((regIdx = temp.find_first()) != static_cast<std::size_t>(-1)) {
             regs.emplace_back(regIdx);  // 假设 Register(int) 可用
             temp.reset(regIdx);         // 清除已处理的位
         }
@@ -157,12 +157,12 @@ class LinerScanRegisterAllocPass final : public MachineFunctionPass {
     std::unordered_map<MachineBasicBlock*, LivenessAnalysisItem> livenesses;
 
     // index table for all instructions
-    std::unordered_map<MachineInstr*, size_t> instrIndexes;
+    std::unordered_map<MachineInstr*, std::size_t> instrIndexes;
 
     struct Interval {
-        Register vreg;
-        size_t   start = std::numeric_limits<size_t>::max();
-        size_t   end   = 0;
+        Register    vreg;
+        std::size_t start = std::numeric_limits<std::size_t>::max();
+        std::size_t end   = 0;
     };
     // Interval for virtual registers
     std::unordered_map<Register, Interval> intervals;

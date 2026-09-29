@@ -8,9 +8,9 @@
 
 namespace sysy {
 
-constexpr uint32_t operator""_multichar(const char* str, size_t len) {
+constexpr uint32_t operator""_multichar(const char* str, std::size_t len) {
     uint32_t result = 0;
-    for (size_t i = 0; i < len && i < 4; ++i) {
+    for (std::size_t i = 0; i < len && i < 4; ++i) {
         result |= static_cast<uint32_t>(str[i]) << i * 8;
     }
     return result;

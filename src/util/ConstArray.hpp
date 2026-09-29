@@ -20,7 +20,7 @@ class ConstArray {
 
     template <typename I>
     ConstArray(I itBegin, I itEnd)
-        : ConstArray(static_cast<size_t>(itEnd - itBegin)) {
+        : ConstArray(static_cast<std::size_t>(itEnd - itBegin)) {
         std::copy(itBegin, itEnd, begin());
     }
 

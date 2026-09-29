@@ -1,6 +1,7 @@
 #include "ASTNode.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <optional>
 #include <sstream>
 
@@ -12,6 +13,8 @@
 #include "util/ConstArray.hpp"
 
 using namespace sysy;
+
+using std::size_t;
 
 StringLiteralExpr::StringLiteralExpr(Token keyword, std::string value)
     : Expr(keyword), value(std::move(value)) {

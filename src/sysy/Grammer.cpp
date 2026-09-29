@@ -140,7 +140,7 @@ std::ostream& sysy::operator<<(std::ostream& os, const CSTNode& node) {
     os << '<' << node.type << '>' << std::endl;
     ident++;
     for (const auto& i : node) {
-        for (size_t i = 0; i < ident; i++) {
+        for (std::size_t i = 0; i < ident; i++) {
             os << '\t';
         }
         std::visit(visitor, i);

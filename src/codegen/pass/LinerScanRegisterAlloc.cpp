@@ -17,6 +17,8 @@
 
 using namespace codegen;
 
+using std::size_t;
+
 bool LinerScanRegisterAllocPass::runOnMachineFunction(MachineFunction& mf) {
     this->curFunc = &mf;
     allocation.clear();

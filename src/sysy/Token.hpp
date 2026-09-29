@@ -82,8 +82,8 @@ class Token {
 
     std::string_view content = {};
 
-    size_t line = 1;
-    size_t col  = 1;
+    std::size_t line = 1;
+    std::size_t col  = 1;
 
     constexpr operator bool() const { return type != Token::Type::NONE; }
 

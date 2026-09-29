@@ -381,9 +381,9 @@ Token Lexer::TokenIterator::get_next_token() {
         return c;
     };
 
-    size_t      begin_distance = std::distance(src.cbegin(), it);
-    size_t      begin_line     = line;
-    size_t      begin_col      = col;
+    std::size_t begin_distance = std::distance(src.cbegin(), it);
+    std::size_t begin_line     = line;
+    std::size_t begin_col      = col;
     Token::Type tok_type;
     if (it != end) {
         if (TokenMatcher matcher; matcher.enter_condition(*it)) {
@@ -399,7 +399,7 @@ Token Lexer::TokenIterator::get_next_token() {
         tok_type = Token::Type::NONE;
     }
 
-    size_t           end_distance = std::distance(src.cbegin(), it);
+    std::size_t      end_distance = std::distance(src.cbegin(), it);
     std::string_view content =
         src.substr(begin_distance, end_distance - begin_distance);
     return {tok_type, content, begin_line, begin_col};

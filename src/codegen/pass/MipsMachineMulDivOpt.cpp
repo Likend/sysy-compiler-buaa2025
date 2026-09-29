@@ -45,7 +45,7 @@ void MultiplyOptimizer::emitMipsMulChain(Register dest, Register src,
                                          const std::vector<Term>& terms) {
     Register accReg = REG_ZERO;
 
-    for (size_t i = 0; i < terms.size(); i++) {
+    for (std::size_t i = 0; i < terms.size(); i++) {
         Register tmp;
         // tmp = src << shift
         if (terms[i].shift > 0) {

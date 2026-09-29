@@ -19,9 +19,9 @@ Value* ValueSymbolTable::lookup(std::string_view name) const {
 }
 
 std::string ValueSymbolTable::makeUniqueName(std::string name) const {
-    size_t originalSize = name.size();
+    std::size_t originalSize = name.size();
 
-    size_t count = 1;
+    std::size_t count = 1;
     while (lookup(name) != nullptr) {
         name.resize(originalSize);
         name.push_back('.');

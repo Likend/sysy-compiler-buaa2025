@@ -147,7 +147,7 @@ TEST_F(ScopeHashSetTest, EqualRangeWithHashCollisions) {
     set.insert(3);
 
     auto range = set.equal_range(2);
-    auto it = range.begin();
+    auto it    = range.begin();
     EXPECT_NE(it, range.end());
     EXPECT_EQ(*it, 2);
     ++it;

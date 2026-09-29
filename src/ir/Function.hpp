@@ -11,7 +11,7 @@
 
 namespace ir {
 class Argument final : public Value, public ValueNode<Argument, Function> {
-    size_t argNo;
+    std::size_t argNo;
 
     friend class Function;
 

@@ -87,7 +87,7 @@ class VarDecl final : public Decl {
    public:
     VarDecl(QualType type, Token identifier) : Decl(identifier, type) {}
 
-    std::optional<size_t> getArraySize();
+    std::optional<std::size_t> getArraySize();
 
     bool isConst() const { return flags[DECL_CONST_FLAG]; }
     bool isStatic() const { return flags[DECL_STATIC_FLAG]; }
@@ -115,7 +115,7 @@ class VarDecl final : public Decl {
     init_range          inits()            { return initLs; }
     const_init_range    inits()      const { return initLs; }
     bool                init_empty() const { return initLs.empty(); }
-    size_t              init_size()  const { return initLs.size(); }
+    std::size_t         init_size()  const { return initLs.size(); }
     // clang-format on
 
     void init_push_back(Expr* exp) { initLs.push_back(exp); }
@@ -245,7 +245,7 @@ class SwitchStmt final : public Stmt {
     Expr* exp;
 
     struct BranchHash {
-        size_t operator()(CaseBranch*) const;
+        std::size_t operator()(CaseBranch*) const;
     };
     struct BranchEqual {
         bool operator()(CaseBranch*, CaseBranch*) const;
@@ -259,10 +259,10 @@ class SwitchStmt final : public Stmt {
     void push_back(CaseBranch* branch);
 
     using iterator = decltype(branches)::iterator;
-    iterator begin() { return branches.begin(); }
-    iterator end() { return branches.end(); }
-    size_t   size() const { return branches.size(); }
-    bool     empty() const { return branches.empty(); }
+    iterator    begin() { return branches.begin(); }
+    iterator    end() { return branches.end(); }
+    std::size_t size() const { return branches.size(); }
+    bool        empty() const { return branches.empty(); }
 
     Expr* getExpr() const { return exp; }
 };

@@ -13,6 +13,8 @@
 
 using namespace codegen;
 
+using std::size_t;
+
 void ReplaceRegisterPass::ReplacePhysic(MachineFunction& mf, RegisterInfo& info,
                                         Register targetReg) {
     RegisterInfo& targetInfo = mf.regInfos[targetReg];

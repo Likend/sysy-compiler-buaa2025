@@ -188,7 +188,7 @@ void IRTranslator::translateGetElementPtrInst(const ir::GetElementPtrInst* i) {
         idxList.push_back(idx.get());
         ir::Type* ty = ir::GetElementPtrInst::getIndexedType(
             i->getSourceElementType(), idxList);
-        size_t size = dl.getTypeSizeInBits(ty) / 8;
+        std::size_t size = dl.getTypeSizeInBits(ty) / 8;
 
         Register idxReg  = prepareReg(idx.get());
         Register multReg = currentFunction->CreateVReg();

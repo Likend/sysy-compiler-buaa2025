@@ -26,7 +26,7 @@ GetElementPtrInst::GetElementPtrInst(Type* pointeeTy, Value* ptr,
       resultElementType(getIndexedType(pointeeTy, idxList)) {
     ASSERT(ptr->getType()->isPointerTy());
     setOperand(0, ptr);
-    for (size_t i = 0; i < idxList.size(); i++) {
+    for (std::size_t i = 0; i < idxList.size(); i++) {
         setOperand(i + 1, idxList[i]);
     }
     setName(std::move(name));
@@ -67,7 +67,7 @@ CallInst::CallInst(FunctionType* ty, Value* func,
                    const std::vector<Value*>& args, std::string name)
     : Instruction(ty->getReturnType(), args.size() + 1), funcTy(ty) {
     setOperand(getNumOperands() - 1, func);
-    for (size_t i = 0; i < args.size(); i++) {
+    for (std::size_t i = 0; i < args.size(); i++) {
         setOperand(i, args[i]);
     }
     setName(std::move(name));
@@ -128,7 +128,7 @@ bool PHINode::isComplete() const {
     return std::all_of(parent()->pred_begin(), parent()->pred_end(),
                        [this](const BasicBlock& pred) {
                            return getBasicBlockIndex(&pred) !=
-                                  static_cast<size_t>(-1);
+                                  static_cast<std::size_t>(-1);
                        });
 }
 
@@ -136,7 +136,7 @@ PHINode* PHINode::clone(
     const std::function<Value*(const Value*)>& vmap_lookup) const {
     auto* newPhi =
         new PHINode{getType(), ReservedSpace, std::string(getName())};
-    for (size_t i = 0; i < getNumIncomingValues(); ++i) {
+    for (std::size_t i = 0; i < getNumIncomingValues(); ++i) {
         newPhi->setIncomingBlock(
             i, dynamic_cast<BasicBlock*>(vmap_lookup(getIncomingBlock(i))));
         newPhi->setIncomingValue(i, vmap_lookup(getIncomingValue(i)));

@@ -18,10 +18,10 @@ template <> struct uint_least_bits<64> { using type = std::uint64_t; };
 // clang-format on
 }  // namespace bitset_detail
 
-template <size_t N, class = void>
+template <std::size_t N, class = void>
 class BitSet;
 
-template <size_t N>
+template <std::size_t N>
 class BitSet<N, std::enable_if_t<N <= 64>> {
     // clang-format off
     static constexpr std::size_t round_up_pow2(std::size_t n) {
@@ -42,26 +42,26 @@ class BitSet<N, std::enable_if_t<N <= 64>> {
     static constexpr word_type all_mask =
         (N == 64) ? ~uint64_t{0} : (uint64_t{1} << N) - uint64_t{1};
 
-    static constexpr word_type mask(size_t pos) { return one << pos; }
+    static constexpr word_type mask(std::size_t pos) { return one << pos; }
 
    public:
     BitSet() = default;
     constexpr explicit BitSet(uint64_t val)
         : word(static_cast<word_type>(val & all_mask)) {}
 
-    constexpr bool   any() const { return word != 0; }
-    constexpr bool   none() const { return !any(); }
-    constexpr bool   all() const { return word == all_mask; }
-    constexpr size_t size() const { return N; }
+    constexpr bool        any() const { return word != 0; }
+    constexpr bool        none() const { return !any(); }
+    constexpr bool        all() const { return word == all_mask; }
+    constexpr std::size_t size() const { return N; }
 
-    bool operator[](size_t pos) const { return test(pos); }
+    bool operator[](std::size_t pos) const { return test(pos); }
 
-    constexpr bool test(size_t pos) const {
+    constexpr bool test(std::size_t pos) const {
         ASSERT(pos < N);
         return (word & mask(pos)) != 0;
     }
 
-    constexpr BitSet<N>& set(size_t pos, bool value = true) {
+    constexpr BitSet<N>& set(std::size_t pos, bool value = true) {
         ASSERT(pos < N);
         if (value)
             word |= mask(pos);
@@ -74,13 +74,13 @@ class BitSet<N, std::enable_if_t<N <= 64>> {
         return *this;
     }
 
-    constexpr BitSet<N>& reset(size_t pos) { return set(pos, false); }
+    constexpr BitSet<N>& reset(std::size_t pos) { return set(pos, false); }
     constexpr BitSet<N>& reset() {
         word = 0;
         return *this;
     }
 
-    constexpr BitSet<N>& flip(size_t pos) {
+    constexpr BitSet<N>& flip(std::size_t pos) {
         ASSERT(pos < N);
         word ^= mask(pos);
         return *this;
@@ -90,11 +90,11 @@ class BitSet<N, std::enable_if_t<N <= 64>> {
         return *this;
     }
 
-    constexpr size_t count() const { return ::popcount(word); }
-    constexpr size_t countr_zero() const { return ::countr_zero(word); }
+    constexpr std::size_t count() const { return ::popcount(word); }
+    constexpr std::size_t countr_zero() const { return ::countr_zero(word); }
 
-    constexpr size_t find_first() const {
-        return word == 0 ? static_cast<size_t>(-1) : countr_zero();
+    constexpr std::size_t find_first() const {
+        return word == 0 ? static_cast<std::size_t>(-1) : countr_zero();
     }
 
     constexpr BitSet<N> operator&(const BitSet<N>& other) const {
@@ -143,7 +143,7 @@ class BitSet<N, std::enable_if_t<N <= 64>> {
         return !(*this == other);
     }
 
-    constexpr BitSet<N> operator<<(size_t shift) const {
+    constexpr BitSet<N> operator<<(std::size_t shift) const {
         BitSet<N> result;
         if (shift >= N)
             result.word = 0;
@@ -151,19 +151,19 @@ class BitSet<N, std::enable_if_t<N <= 64>> {
             result.word = (word << shift) & all_mask;
         return result;
     }
-    constexpr BitSet<N>& operator<<=(size_t shift) {
+    constexpr BitSet<N>& operator<<=(std::size_t shift) {
         if (shift >= N)
             word = 0;
         else
             word = (word << shift) & all_mask;
         return *this;
     }
-    constexpr BitSet<N> operator>>(size_t shift) const {
+    constexpr BitSet<N> operator>>(std::size_t shift) const {
         BitSet<N> result;
         result.word = word >> shift;
         return result;
     }
-    constexpr BitSet<N>& operator>>=(size_t shift) {
+    constexpr BitSet<N>& operator>>=(std::size_t shift) {
         word >>= shift;
         return *this;
     }

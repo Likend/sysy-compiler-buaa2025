@@ -22,7 +22,7 @@ Function::~Function() {
 
 void Function::buildArguments() {
     FunctionType* funcTy = getFunctionType();
-    for (size_t i = 0; i < funcTy->getNumParams(); i++) {
+    for (std::size_t i = 0; i < funcTy->getNumParams(); i++) {
         Type* argTy = funcTy->getParamType(i);
         argsLs.push_back(new Argument{argTy, static_cast<unsigned>(i)});
     }

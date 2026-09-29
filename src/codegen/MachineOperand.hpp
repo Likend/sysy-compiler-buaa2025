@@ -77,7 +77,7 @@ class MachineOperand {
     MachineInstr&       getParent() { return *parent; }
     const MachineInstr& getParent() const { return *parent; };
 
-    size_t getOperandNo() const;
+    std::size_t getOperandNo() const;
 
     const MachineOperandContent& getContent() const { return content; }
 

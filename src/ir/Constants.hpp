@@ -9,7 +9,7 @@
 namespace ir {
 class Constant : public User {
    protected:
-    Constant(Type* ty, size_t numOperands) : User(ty, numOperands) {}
+    Constant(Type* ty, std::size_t numOperands) : User(ty, numOperands) {}
 
    public:
     void operator=(const Constant&) = delete;
@@ -57,16 +57,16 @@ class ConstantAggregate : public Constant {
    protected:
     ConstantAggregate(Type* ty, const std::vector<Constant*>& val)
         : Constant(ty, val.size()) {
-        for (size_t i = 0; i < val.size(); i++) {
+        for (std::size_t i = 0; i < val.size(); i++) {
             setOperand(i, val[i]);
         }
     }
 
    public:
-    Constant* getAggregateElement(size_t i) {
+    Constant* getAggregateElement(std::size_t i) {
         return dynamic_cast<Constant*>(getOperand(i));
     }
-    size_t getNumAggregateElements() const { return getNumOperands(); }
+    std::size_t getNumAggregateElements() const { return getNumOperands(); }
 };
 
 class ConstantArray final : public ConstantAggregate {

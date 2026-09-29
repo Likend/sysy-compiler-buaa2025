@@ -15,14 +15,16 @@ class SymbolTable {
     struct Record {
         std::string name;         ///< 符号名称
         SymbolAttr  attr;         ///< 符号属性
-        size_t      scope_level;  ///< 作用域层级
+        std::size_t scope_level;  ///< 作用域层级
     };
 
     SymbolTable() { scope_boundaries.push(set.get_scope_marker()); }
 
     /// @brief 获取当前作用域层级
     /// @return 当前作用域层级（全局作用域为0）
-    size_t current_scope_level() const { return scope_boundaries.size() - 1; }
+    std::size_t current_scope_level() const {
+        return scope_boundaries.size() - 1;
+    }
 
     void push_scope() {
         auto marker = set.get_scope_marker();
@@ -73,10 +75,10 @@ class SymbolTable {
 
    private:
     struct Hash {
-        size_t operator()(const std::string_view& name) const {
+        std::size_t operator()(const std::string_view& name) const {
             return std::hash<std::string_view>{}(name);
         }
-        size_t operator()(const Record& node) const {
+        std::size_t operator()(const Record& node) const {
             return this->operator()(node.name);
         };
     };

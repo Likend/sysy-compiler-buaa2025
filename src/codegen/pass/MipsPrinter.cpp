@@ -213,7 +213,9 @@ void MipsPrinterPass::printBasicBlock(MachineBasicBlock& mbb) {
 struct Printer {
     MachineInstr& instr;
     Printer(MachineInstr& instr) : instr(instr) {}
-    MachineOperand& getOperand(size_t i) const { return instr.getOperand(i); }
+    MachineOperand& getOperand(std::size_t i) const {
+        return instr.getOperand(i);
+    }
 };
 
 struct StoreLoadWord : Printer {};
@@ -225,7 +227,7 @@ static std::ostream& operator<<(std::ostream& os, const StoreLoadWord& i) {
 }
 static std::ostream& operator<<(std::ostream& os, const Printer& i) {
     Delimeter deli{", "};
-    for (size_t j = 0; j < i.instr.desc.operandsNum; j++) {
+    for (std::size_t j = 0; j < i.instr.desc.operandsNum; j++) {
         os << deli() << i.getOperand(j);
     }
     return os;

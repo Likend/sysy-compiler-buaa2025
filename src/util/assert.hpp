@@ -8,7 +8,7 @@
 template <typename... Arg>
 [[noreturn]] static inline void assert_throw(std::string_view func_name,
                                              std::string_view file_name,
-                                             size_t           file_line,
+                                             std::size_t      file_line,
                                              const Arg&... args) {
     std::stringstream ss;
     ((ss << args << ' '), ...);
@@ -18,7 +18,7 @@ template <typename... Arg>
 
 template <typename T, typename... Arg>
 static inline T assert_with(T&& exp, std::string_view func_name,
-                            std::string_view file_name, size_t file_line,
+                            std::string_view file_name, std::size_t file_line,
                             const Arg&... args) {
     if (exp) {
         return exp;

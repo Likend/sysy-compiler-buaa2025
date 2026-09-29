@@ -6,7 +6,7 @@ namespace ir {
 
 class DataLayout {
    public:
-    size_t getTypeSizeInBits(Type* ty) const {
+    std::size_t getTypeSizeInBits(Type* ty) const {
         switch (ty->getTypeID()) {
             case Type::VoidTyID:
             case Type::LabelTyID:

@@ -69,10 +69,10 @@ struct CSTNode {
     }
 
     struct MapHash {
-        size_t operator()(const ElementKey& key) const {
+        std::size_t operator()(const ElementKey& key) const {
             return std::hash<ElementKey>{}(key);
         }
-        size_t operator()(const Element& child_node) const {
+        std::size_t operator()(const Element& child_node) const {
             return this->operator()(element_key(child_node));
         }
     };
@@ -96,8 +96,8 @@ struct CSTNode {
     SetType set;
 
    public:
-    size_t size() const { return set.size(); }
-    bool   empty() const { return set.empty(); }
+    std::size_t size() const { return set.size(); }
+    bool        empty() const { return set.empty(); }
 
     void insert(Element value) { set.insert(std::move(value)); }
 

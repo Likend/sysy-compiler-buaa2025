@@ -1,5 +1,6 @@
 #include "opt/SubexprElimination.hpp"
 
+#include <cstddef>
 #include <functional>
 #include <unordered_set>
 
@@ -9,6 +10,8 @@
 
 using namespace opt;
 using namespace ir;
+
+using std::size_t;
 
 // 带有副作用的指令
 bool hasSideEffect(Instruction* inst) {

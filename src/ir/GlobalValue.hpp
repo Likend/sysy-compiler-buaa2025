@@ -16,7 +16,7 @@ class GlobalValue : public Constant {
     };
 
    protected:
-    GlobalValue(Type* ty, size_t numOperands, LinkageTypes linkage,
+    GlobalValue(Type* ty, std::size_t numOperands, LinkageTypes linkage,
                 std::string name, unsigned addrSpace)
         : Constant(PointerType::get(ty->getContext(),
                                     addrSpace),  // GlobalValue are pointers
@@ -44,7 +44,7 @@ class GlobalValue : public Constant {
 
 class GlobalObject : public GlobalValue {
    protected:
-    GlobalObject(Type* ty, size_t numOperands, LinkageTypes linkage,
+    GlobalObject(Type* ty, std::size_t numOperands, LinkageTypes linkage,
                  std::string name, unsigned addrSpace)
         : GlobalValue(ty, numOperands, linkage, std::move(name), addrSpace) {}
 };

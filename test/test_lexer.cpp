@@ -18,7 +18,7 @@ class LexerTestSingle : public LexerTest,
 TEST_P(LexerTestSingle, LexerTestSingle) {
     auto [src, expected_type] = GetParam();
     Lexer lexer{src};
-    auto it = lexer.begin();
+    auto  it    = lexer.begin();
     Token token = *it;
     EXPECT_EQ(token.type, expected_type);
     ++it;
@@ -34,18 +34,18 @@ testing::internal::ValueArray<std::tuple<T, Token::Type>...> SingleInputs(
 }
 
 INSTANTIATE_TEST_SUITE_P(LexerTestSingleIdenfr, LexerTestSingle,
-                        SingleInputs<Token::Type::IDENFR>(
-                            "a", "Z", "_", "ab", "a1", "a_", "helloWorld",
-                            "x123", "_a", "_1", "__", "_var", "_123", "a_b",
-                            "my_var_1", "temp123", "user2Name", "data_2024",
-                            "this_is_a_very_long_identifier_123",
-                            "abc123def456ghi", "init"));
+                         SingleInputs<Token::Type::IDENFR>(
+                             "a", "Z", "_", "ab", "a1", "a_", "helloWorld",
+                             "x123", "_a", "_1", "__", "_var", "_123", "a_b",
+                             "my_var_1", "temp123", "user2Name", "data_2024",
+                             "this_is_a_very_long_identifier_123",
+                             "abc123def456ghi", "init"));
 
 INSTANTIATE_TEST_SUITE_P(LexerTestSingleIntcon, LexerTestSingle,
-                        SingleInputs<Token::Type::INTCON>(
-                            "0", "1", "9", "10", "123", "1000", "99999",
-                            "123456789", "1", "5", "9", "12", "987", "100", "1",
-                            "2", "3", "4", "5", "6", "7", "8", "9"));
+                         SingleInputs<Token::Type::INTCON>(
+                             "0", "1", "9", "10", "123", "1000", "99999",
+                             "123456789", "1", "5", "9", "12", "987", "100",
+                             "1", "2", "3", "4", "5", "6", "7", "8", "9"));
 
 INSTANTIATE_TEST_SUITE_P(
     LexerTestSingleStrcon, LexerTestSingle,
@@ -61,14 +61,14 @@ INSTANTIATE_TEST_SUITE_P(
 
 #define HANDLE_RESERVED_KEYWORD(X, Y) InTuple{Y, Token::Type::X},
 INSTANTIATE_TEST_SUITE_P(LexerTestSingleKeywords, LexerTestSingle,
-                        testing::Values(EXPAND_RESERVED_KEYWORDS InTuple{
-                            "", Token::Type::NONE}));
+                         testing::Values(EXPAND_RESERVED_KEYWORDS InTuple{
+                             "", Token::Type::NONE}));
 #undef HANDLE_RESERVED_KEYWORD
 
 #define HANDLE_DELIMITER_KEYWORDS(X, Y) InTuple{Y, Token::Type::X},
 INSTANTIATE_TEST_SUITE_P(LexerTestSingleDelimiter, LexerTestSingle,
-                        testing::Values(EXPAND_DELIMITER_KEYWORDS InTuple{
-                            "", Token::Type::NONE}));
+                         testing::Values(EXPAND_DELIMITER_KEYWORDS InTuple{
+                             "", Token::Type::NONE}));
 #undef HANDLE_DELIMITER_KEYWORDS
 
 // class LexerTestIntconMultipleZero
@@ -102,14 +102,14 @@ class LexerTestComment : public LexerTest,
 
 TEST_P(LexerTestComment, SingleComment) {
     Lexer lexer{GetParam()};
-    auto it = lexer.begin();
+    auto  it    = lexer.begin();
     Token token = *it;
     EXPECT_EQ(token.type, Token::Type::NONE);
 }
 
 TEST_P(LexerTestComment, CommentAndInt) {
     Lexer lexer{std::string(GetParam()).append("\nint\n")};
-    auto it = lexer.begin();
+    auto  it    = lexer.begin();
     Token token = *it;
     EXPECT_EQ(token.type, Token::Type::INTTK);
 }
@@ -130,7 +130,7 @@ class LexerTestError : public LexerTest,
 
 TEST_P(LexerTestError, Error) {
     Lexer lexer{GetParam()};
-    bool has_error = false;
+    bool  has_error = false;
     for (auto tok : lexer) {
         if (tok.type == Token::Type::ERROR) {
             has_error = true;
@@ -141,7 +141,7 @@ TEST_P(LexerTestError, Error) {
 }
 
 INSTANTIATE_TEST_SUITE_P(LexerTestErrorComment, LexerTestError,
-                        testing::Values("/* no end", "/* no end\n"));
+                         testing::Values("/* no end", "/* no end\n"));
 
 INSTANTIATE_TEST_SUITE_P(LexerTestErrorString, LexerTestError,
-                        testing::Values("\"hello"));
+                         testing::Values("\"hello"));

@@ -9,7 +9,7 @@ using namespace codegen;
 bool MachineOperand::isUse() const { return getParent().operandIsUse(*this); }
 bool MachineOperand::isDef() const { return getParent().operandIsDef(*this); }
 
-size_t MachineOperand::getOperandNo() const {
+std::size_t MachineOperand::getOperandNo() const {
     return getParent().getOperandNo(this);
 }
 

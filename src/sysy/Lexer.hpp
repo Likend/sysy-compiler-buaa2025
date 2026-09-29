@@ -34,10 +34,10 @@ class Lexer {
         // Lexer* lexer;
         std::string_view src;
 
-        It     it;
-        size_t col  = 1;
-        size_t line = 1;
-        Token  tok;
+        It          it;
+        std::size_t col  = 1;
+        std::size_t line = 1;
+        Token       tok;
 
        public:
         TokenIterator() = default;

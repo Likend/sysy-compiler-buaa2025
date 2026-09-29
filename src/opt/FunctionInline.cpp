@@ -20,6 +20,8 @@
 using namespace opt;
 using namespace ir;
 
+using std::size_t;
+
 struct CallSite {
     Function* caller;
     Function* callee;

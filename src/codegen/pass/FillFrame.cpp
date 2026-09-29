@@ -17,6 +17,7 @@
 using namespace codegen;
 
 using std::int64_t;
+using std::size_t;
 
 bool FillFramePass::runOnMachineFunction(MachineFunction& mf) {
     std::map<Register, int64_t> regToStack;

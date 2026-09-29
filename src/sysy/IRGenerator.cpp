@@ -128,7 +128,8 @@ ir::Constant* IRGenWorker::PrepareGlobalArrayInitializer(
     if (vd->init_empty()) return ir::ConstantAggregateZero::get(allocTy);
 
     std::vector<ir::Constant*> initConstants(arrTy->getSize(), constZero);
-    for (size_t i = 0; i < std::min(vd->init_size(), arrTy->getSize()); i++) {
+    for (std::size_t i = 0; i < std::min(vd->init_size(), arrTy->getSize());
+         i++) {
         Expr* currInitExpr = vd->inits()[i];
         auto  eval         = exprConstEvaluator(currInitExpr);
         if (eval) {
@@ -178,7 +179,7 @@ void IRGenWorker::visitLocalVarDecl(VarDecl* vd) {
     if (vd->isArray()) {
         auto* arrType = dynamic_cast<ArrayType*>(vd->getQualType().getType());
         ir::Type* baseTy = arrType->getBaseType()->toIr(builder);
-        for (size_t i = 0; i < vd->init_size(); i++) {
+        for (std::size_t i = 0; i < vd->init_size(); i++) {
             ir::Value* currInitAddr =
                 builder.CreateGEP(baseTy, allocAddr, {builder.getInt32(i)},
                                   "ptr.arr." + std::to_string(i));

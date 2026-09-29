@@ -112,7 +112,7 @@ void print_ast(const sysy::CSTNode& ast) {
 
         void operator()(CompUnit* cu, std::ostream& os) {
             visitCompUnit(cu);
-            size_t index = 1;
+            std::size_t index = 1;
             for (SymbolTable& table : symbolTables) {
                 for (SymbolItem& item : table) {
                     os << index << ' ' << item.token.content << ' ' << item.type

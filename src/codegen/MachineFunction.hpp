@@ -38,7 +38,7 @@ class MachineFunction : public IntrusiveList<MachineBasicBlock> {
 
     const ir::Function& getFunction() const { return f; }
 
-    std::uint64_t CreateStackObject(size_t           size,
+    std::uint64_t CreateStackObject(std::size_t      size,
                                     const ir::Value* alloca = nullptr) {
         ASSERT(size % 32 == 0);
         StackObject obj;

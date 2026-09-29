@@ -9,7 +9,6 @@
 #include "sysy/Type.hpp"
 #include "util/assert.hpp"
 
-
 using namespace sysy;
 
 using std::int32_t;
@@ -56,7 +55,7 @@ auto ExprConstEvaluator::eval(StringLiteralExpr* sle, AccessPath path)
             [sle](const AccessPathPart::Index& index) -> result {
                 int32_t idx = index.Val;
                 string  str = sle->getValue();
-                if (static_cast<size_t>(idx) < str.size())
+                if (static_cast<std::size_t>(idx) < str.size())
                     return result::Success{str[idx]};
                 else
                     return result::Fail{};
@@ -73,7 +72,7 @@ auto ExprConstEvaluator::eval(DeclRefExpr* dre, AccessPath path) -> result {
     if (auto* vd = dynamic_cast<VarDecl*>(decl)) {
         if (!vd->isConst()) return result::Fail{};
 
-        size_t accessInitIndex = -1;
+        std::size_t accessInitIndex = -1;
         if (!vd->isArray() && path.size() == 0)
             accessInitIndex = 0;
         else if (vd->isArray() && path.size() == 1)
@@ -81,7 +80,7 @@ auto ExprConstEvaluator::eval(DeclRefExpr* dre, AccessPath path) -> result {
                 [](const AccessPathPart::Index& index) { return index.Val; },
                 [](const auto&) { return -1; });
 
-        size_t maxInit = vd->getArraySize().value_or(1);
+        std::size_t maxInit = vd->getArraySize().value_or(1);
 
         if (accessInitIndex < maxInit) {
             if (accessInitIndex < vd->init_size())

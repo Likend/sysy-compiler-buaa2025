@@ -10,7 +10,7 @@ using namespace sysy;
 namespace {
 class ASTPrinterWorker {
     std::ostream& os;
-    size_t        level = 0;
+    std::size_t   level = 0;
 
    public:
     ASTPrinterWorker(const ASTPrinterWorker&)            = default;
@@ -56,7 +56,7 @@ class ASTPrinterWorker {
 
 void ASTPrinterWorker::printASTNode(AstNode* node, const char* name,
                                     QualType type) {
-    for (size_t i = 0; i < level; i++) os << "  ";
+    for (std::size_t i = 0; i < level; i++) os << "  ";
     os << name;
     if (!type.isNull()) os << ' ' << type;
     os << " [" << node->getKeywordToken().content << ']';

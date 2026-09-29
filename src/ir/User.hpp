@@ -13,26 +13,26 @@ class User : public Value {
     std::vector<Use> operandList;
 
    public:
-    User(Type* ty, size_t numOperands)
+    User(Type* ty, std::size_t numOperands)
         : Value(ty), operandList(numOperands, Use(this)) {}
 
-    void setOperand(size_t i, Value* v) {
+    void setOperand(std::size_t i, Value* v) {
         ASSERT(i < getNumOperands());
         operandList[i].set(v);
     }
-    Value* getOperand(size_t i) const {
+    Value* getOperand(std::size_t i) const {
         ASSERT(i < getNumOperands());
         return operandList[i].get();
     }
-    const Use& getOperandUse(size_t i) const {
+    const Use& getOperandUse(std::size_t i) const {
         ASSERT(i < getNumOperands());
         return operandList[i];
     }
-    Use& getOperandUse(size_t i) {
+    Use& getOperandUse(std::size_t i) {
         ASSERT(i < getNumOperands());
         return operandList[i];
     }
-    size_t getNumOperands() const { return operandList.size(); }
+    std::size_t getNumOperands() const { return operandList.size(); }
 
     using op_iterator        = decltype(operandList)::iterator;
     using const_op_interator = decltype(operandList)::const_iterator;

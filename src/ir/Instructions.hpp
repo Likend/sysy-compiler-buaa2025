@@ -20,7 +20,7 @@ class BasicBlock;
 
 class Instruction : public User, public ValueNode<Instruction, BasicBlock> {
    protected:
-    Instruction(Type* ty, size_t numOperands) : User(ty, numOperands) {}
+    Instruction(Type* ty, std::size_t numOperands) : User(ty, numOperands) {}
 
    public:
     Instruction(const Instruction&)            = delete;
@@ -277,7 +277,7 @@ class CallInst final : public Instruction {
     const_op_range     args() const {
         return const_op_range{arg_begin(), arg_end()};
     }
-    size_t arg_size() const { return arg_end() - arg_begin(); }
+    std::size_t arg_size() const { return arg_end() - arg_begin(); }
 
     Value* getCalledOperand() const { return getOperand(getNumOperands() - 1); }
 
@@ -385,7 +385,7 @@ class TerminatorInst : public Instruction {
     succ_range          successors()       { return {succ_begin(), succ_end()}; }
     const_succ_range    successors() const { return {succ_begin(), succ_end()}; }
     bool                succ_empty() const { return getNumSuccessors() == 0; }
-    size_t              succ_size()  const { return getNumSuccessors(); }
+    std::size_t         succ_size()  const { return getNumSuccessors(); }
     // clang-format on
 };
 
@@ -495,10 +495,10 @@ class PHINode final : public Instruction {
     /// the number actually in use.
     std::vector<BasicBlock*> blocksList;
 
-    size_t ReservedSpace;
+    std::size_t ReservedSpace;
 
    public:
-    PHINode(Type* ty, size_t numberPreservedValues, std::string name)
+    PHINode(Type* ty, std::size_t numberPreservedValues, std::string name)
         : Instruction(ty, numberPreservedValues),
           ReservedSpace(numberPreservedValues) {
         blocksList.reserve(numberPreservedValues);
@@ -516,13 +516,17 @@ class PHINode final : public Instruction {
     op_range       incoming_values() { return operands(); }
     const_op_range incoming_values() const { return operands(); }
 
-    size_t getNumIncomingValues() const { return getNumOperands(); }
+    std::size_t getNumIncomingValues() const { return getNumOperands(); }
 
-    void   setIncomingValue(size_t i, Value* v) { setOperand(i, v); }
-    Value* getIncomingValue(size_t i) const { return getOperand(i); }
+    void   setIncomingValue(std::size_t i, Value* v) { setOperand(i, v); }
+    Value* getIncomingValue(std::size_t i) const { return getOperand(i); }
 
-    void setIncomingBlock(size_t i, BasicBlock* bb) { blocksList.at(i) = bb; }
-    BasicBlock* getIncomingBlock(size_t i) const { return blocksList.at(i); }
+    void setIncomingBlock(std::size_t i, BasicBlock* bb) {
+        blocksList.at(i) = bb;
+    }
+    BasicBlock* getIncomingBlock(std::size_t i) const {
+        return blocksList.at(i);
+    }
 
     void addIncoming(Value* value, BasicBlock* bb) {
         if (getNumOperands() == ReservedSpace) {
@@ -538,24 +542,24 @@ class PHINode final : public Instruction {
     // Replace every incoming basic block  Old to basic block  New.
     void replaceIncomingBlockWith(const BasicBlock* Old, BasicBlock* New) {
         ASSERT_WITH(New && Old, "PHI node got a null basic block!");
-        for (size_t Op = 0, NumOps = getNumOperands(); Op != NumOps; ++Op)
+        for (std::size_t Op = 0, NumOps = getNumOperands(); Op != NumOps; ++Op)
             if (getIncomingBlock(Op) == Old) setIncomingBlock(Op, New);
     }
 
-    size_t getBasicBlockIndex(const BasicBlock* bb) const {
-        for (size_t i = 0, e = getNumOperands(); i != e; ++i)
+    std::size_t getBasicBlockIndex(const BasicBlock* bb) const {
+        for (std::size_t i = 0, e = getNumOperands(); i != e; ++i)
             if (getIncomingBlock(i) == bb) return i;
         return -1;
     }
 
     Value* getIncomingValueForBlock(const BasicBlock* bb) const {
-        size_t idx = getBasicBlockIndex(bb);
-        ASSERT_WITH(idx != static_cast<size_t>(-1),
+        std::size_t idx = getBasicBlockIndex(bb);
+        ASSERT_WITH(idx != static_cast<std::size_t>(-1),
                     "Invalid basic block argument!");
         return getIncomingValue(idx);
     }
 
-    Value* removeIncomingValue(size_t idx) {
+    Value* removeIncomingValue(std::size_t idx) {
         Value* removed = getIncomingValue(idx);
         operandList[idx].set(nullptr);
         operandList.erase(op_begin() + static_cast<long long>(idx));
@@ -565,8 +569,8 @@ class PHINode final : public Instruction {
     }
 
     Value* removeIncomingValue(const BasicBlock* bb) {
-        size_t idx = getBasicBlockIndex(bb);
-        ASSERT_WITH(idx != static_cast<size_t>(-1),
+        std::size_t idx = getBasicBlockIndex(bb);
+        ASSERT_WITH(idx != static_cast<std::size_t>(-1),
                     "Invalid basic block argument!");
         return removeIncomingValue(idx);
     }

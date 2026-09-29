@@ -57,7 +57,7 @@ class Register {
 
 template <>
 struct std::hash<codegen::Register> {
-    size_t operator()(const codegen::Register& t) const noexcept {
+    std::size_t operator()(const codegen::Register& t) const noexcept {
         return t.innerVal();
     }
 };

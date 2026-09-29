@@ -326,8 +326,8 @@ class IntrusiveList {
     reverse_iterator       rend()         { return {sentinel.get()}; }
     const_reverse_iterator rend()   const { return {sentinel.get()}; }
 
-    bool   empty() const { return traits::is_independent(sentinel.get()); }
-    size_t size()  const { return std::distance(begin(), end()); }
+    bool        empty() const { return traits::is_independent(sentinel.get()); }
+    std::size_t size()  const { return std::distance(begin(), end()); }
     // clang-format on
 
     void push_back(T* node) {

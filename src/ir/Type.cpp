@@ -29,7 +29,7 @@ FunctionType::FunctionType(Type* ReturnType, const std::vector<Type*>& params,
     containedTys.reserve(1 + params.size());
     containedTys.push_back(ReturnType);
     std::copy(params.begin(), params.end(), std::back_inserter(containedTys));
-    subclassData = static_cast<size_t>(isVarArgs);
+    subclassData = static_cast<std::size_t>(isVarArgs);
 }
 
 FunctionType* FunctionType::get(Type*                     returnType,
@@ -42,7 +42,7 @@ FunctionType* FunctionType::get(Type*                     returnType,
     auto find = [returnType, &params](const std::unique_ptr<FunctionType>& ty) {
         if (ty->getReturnType() != returnType) return false;
         if (params.size() != ty->getNumParams()) return false;
-        for (size_t i = 0; i < params.size(); i++) {
+        for (std::size_t i = 0; i < params.size(); i++) {
             if (params[i] != ty->getParamType(i)) return false;
         }
         return true;
@@ -58,7 +58,7 @@ FunctionType* FunctionType::get(Type*                     returnType,
             .get();
 }
 
-ArrayType* ArrayType::get(Type* elemType, size_t elemNum) {
+ArrayType* ArrayType::get(Type* elemType, std::size_t elemNum) {
     LLVMContextImpl* pImpl = elemType->getContext().pImpl.get();
     auto&            it    = pImpl->arrTyps[std::make_tuple(elemType, elemNum)];
     if (!it.get()) {

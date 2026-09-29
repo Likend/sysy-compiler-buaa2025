@@ -17,7 +17,7 @@ class SymbolTableTest : public testing::Test {
 // 测试基本插入和查找
 TEST_F(SymbolTableTest, BasicInsertAndFind) {
     SymbolTable table;
-    SymbolAttr sym = make_symbol("int");
+    SymbolAttr  sym = make_symbol("int");
 
     table.try_add_symbol("var", sym);
     EXPECT_TRUE(table.exist_in_scope("var"));
@@ -28,8 +28,8 @@ TEST_F(SymbolTableTest, BasicInsertAndFind) {
 // 测试重复插入失败
 TEST_F(SymbolTableTest, DuplicateInsertFails) {
     SymbolTable table;
-    SymbolAttr sym1 = make_symbol("int");
-    SymbolAttr sym2 = make_symbol("float");
+    SymbolAttr  sym1 = make_symbol("int");
+    SymbolAttr  sym2 = make_symbol("float");
 
     table.try_add_symbol("x", sym1);
     EXPECT_TRUE(table.exist_in_scope("x"));
@@ -56,8 +56,8 @@ TEST_F(SymbolTableTest, ScopeLevelTracking) {
 
 TEST_F(SymbolTableTest, ScopeIsolationAndLookup) {
     SymbolTable table;
-    SymbolAttr sym1 = make_symbol("int");
-    SymbolAttr sym2 = make_symbol("float");
+    SymbolAttr  sym1 = make_symbol("int");
+    SymbolAttr  sym2 = make_symbol("float");
 
     // 全局作用域
     table.try_add_symbol("global_var", sym1);
@@ -84,8 +84,8 @@ TEST_F(SymbolTableTest, ScopeIsolationAndLookup) {
 // 测试符号遮蔽
 TEST_F(SymbolTableTest, SymbolShadowing) {
     SymbolTable table;
-    SymbolAttr sym1 = make_symbol("int");
-    SymbolAttr sym2 = make_symbol("float");
+    SymbolAttr  sym1 = make_symbol("int");
+    SymbolAttr  sym2 = make_symbol("float");
 
     // 全局作用域添加x
     table.try_add_symbol("x", sym1);
@@ -110,7 +110,7 @@ TEST_F(SymbolTableTest, SymbolShadowing) {
 // 测试跨作用域查找
 TEST_F(SymbolTableTest, CrossScopeLookup) {
     SymbolTable table;
-    SymbolAttr sym = make_symbol("int");
+    SymbolAttr  sym = make_symbol("int");
 
     table.try_add_symbol("global", sym);
     table.push_scope();
@@ -131,7 +131,7 @@ TEST_F(SymbolTableTest, PopGlobalScopeThrows) {
 // 测试嵌套作用域清理
 TEST_F(SymbolTableTest, NestedScopesCleanup) {
     SymbolTable table;
-    SymbolAttr sym = make_symbol("int");
+    SymbolAttr  sym = make_symbol("int");
 
     // 创建多层作用域并添加符号
     for (int i = 0; i < 5; ++i) {
@@ -152,7 +152,7 @@ TEST_F(SymbolTableTest, NestedScopesCleanup) {
 
 // 压力测试：大量符号
 TEST_F(SymbolTableTest, StressTestManySymbols) {
-    SymbolTable table;
+    SymbolTable  table;
     const size_t count = 10000;
 
     std::vector<std::string> names;
@@ -175,7 +175,7 @@ TEST_F(SymbolTableTest, StressTestManySymbols) {
 // 测试哈希冲突处理
 TEST_F(SymbolTableTest, HashCollisionHandling) {
     SymbolTable table;
-    SymbolAttr sym = make_symbol("int");
+    SymbolAttr  sym = make_symbol("int");
 
     std::vector<std::string> names;
     names.reserve(256);

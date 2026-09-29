@@ -14,7 +14,7 @@
 namespace std {
 template <typename U, typename V>
 struct hash<std::tuple<U, V>> {
-    size_t operator()(const std::tuple<U, V>& t) const {
+    std::size_t operator()(const std::tuple<U, V>& t) const {
         return (std::hash<U>{}(std::get<0>(t)) << 16) |
                std::hash<V>{}(std::get<1>(t));
     }
@@ -40,9 +40,9 @@ class LLVMContextImpl {
     template <typename T>
     using ptr = std::unique_ptr<T>;
 
-    std::vector<ptr<FunctionType>>            functionTys;
-    map<tuple<Type*, size_t>, ptr<ArrayType>> arrTyps;
-    map<unsigned, ptr<IntegerType>>           intTys;
+    std::vector<ptr<FunctionType>>                 functionTys;
+    map<tuple<Type*, std::size_t>, ptr<ArrayType>> arrTyps;
+    map<unsigned, ptr<IntegerType>>                intTys;
 
     map<tuple<unsigned, int32_t>, ptr<ConstantInt>> intConstants;
     map<Type*, ptr<ConstantAggregateZero>>          zeroConstants;

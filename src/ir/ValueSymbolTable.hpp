@@ -17,9 +17,9 @@ class ValueSymbolTable {
     std::unordered_map<std::string, Value*> vmap;
 
    public:
-    Value* lookup(std::string_view name) const;
-    bool   empty() const { return vmap.empty(); }
-    size_t size() const { return vmap.size(); }
+    Value*      lookup(std::string_view name) const;
+    bool        empty() const { return vmap.empty(); }
+    std::size_t size() const { return vmap.size(); }
 
    private:
     template <typename Derive, typename Parent>

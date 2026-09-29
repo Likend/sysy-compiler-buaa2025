@@ -28,7 +28,7 @@ class ReplaceRegisterPass final : public MachineFunctionPass {
     }
     bool runOnMachineFunction(MachineFunction&) override;
 
-    Register allocReg(size_t i) {
+    Register allocReg(std::size_t i) {
         ASSERT(i < regPool.size());
         return regPool[i];
     }

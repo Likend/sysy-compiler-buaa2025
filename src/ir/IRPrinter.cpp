@@ -261,7 +261,7 @@ class Printer {
         } else if (const auto* i = dynamic_cast<const PHINode*>(inst)) {
             os << ' ' << i->getType() << ' ';
             Delimeter deli(", ");
-            for (size_t idx = 0; idx < i->getNumIncomingValues(); idx++) {
+            for (std::size_t idx = 0; idx < i->getNumIncomingValues(); idx++) {
                 os << deli();
                 os << '[';
                 printOperand(i->getIncomingValue(idx), false);
