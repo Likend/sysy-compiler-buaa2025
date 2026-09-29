@@ -225,7 +225,7 @@ void print_ast(const sysy::CSTNode& ast) {
     symbolPrinter(compUnit, output);
 }
 
-void runPipeline(std::string src) {
+bool runPipeline(std::string src) {
     using namespace codegen;
 
     sysy::Lexer lexer{src};
@@ -249,7 +249,7 @@ void runPipeline(std::string src) {
     std::unique_ptr<ir::Module> module = irGenerator(compUnit);
 
     bool hasError = PrintErrorInfos();
-    if (hasError) return;
+    if (hasError) return false;
 
     std::ofstream ir_file{"llvm_ir.txt", std::ios_base::out};
     std::ofstream ir1_file{"llvm_ir1.txt", std::ios_base::out};
@@ -306,6 +306,7 @@ void runPipeline(std::string src) {
         new codegen::MipsPrinterPass{mips_file},
     };
     pm.run(*module);
+    return true;
 }
 
 int main() {
@@ -317,8 +318,8 @@ int main() {
             return 1;
         }
 
-        runPipeline(std::move(*src));
-        return 0;
+        bool result = runPipeline(std::move(*src));
+        return result ? 0 : 1;
     } catch (const std::exception& e) {
         std::cerr << "Exception: " << e.what() << std::endl;
         stackTrace.PrintExceptionStackTrace();
