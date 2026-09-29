@@ -4,7 +4,7 @@
 #include <iterator>
 #include <string_view>
 
-#include "Token.hpp"
+#include "sysy/Token.hpp"
 
 namespace sysy {
 class Lexer {

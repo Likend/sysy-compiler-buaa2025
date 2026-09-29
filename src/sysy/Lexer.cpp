@@ -6,7 +6,7 @@
 #include <string_view>
 #include <variant>
 
-#include "Token.hpp"
+#include "sysy/Token.hpp"
 #include "util/assert.hpp"
 
 using namespace sysy;

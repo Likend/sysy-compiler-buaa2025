@@ -2,8 +2,8 @@
 
 #include <ostream>
 
-#include "ASTNode.hpp"
-#include "Type.hpp"
+#include "sysy/ASTNode.hpp"
+#include "sysy/Type.hpp"
 
 using namespace sysy;
 

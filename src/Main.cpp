@@ -10,9 +10,10 @@
 #include <sstream>
 #include <string>
 
-#include "ASTContext.hpp"
-#include "ASTNode.hpp"
-#include "ASTPrinter.hpp"
+#ifndef DEBUG_TOKEN_TYPE_NAME
+#define DEBUG_TOKEN_TYPE_NAME
+#endif
+
 #include "codegen/MachineModule.hpp"
 #include "codegen/pass/ConstantPropagation.hpp"
 #include "codegen/pass/FillFrame.hpp"
@@ -27,12 +28,10 @@
 #include "codegen/pass/RewriteBranch.hpp"
 #include "codegen/pass/RewriteLoadStore.hpp"
 #include "codegen/Register.hpp"
-#include "CSTVisitor.hpp"
 #include "ir/IRPrinter.hpp"
 #include "ir/LLVMContext.hpp"
 #include "ir/Pass.hpp"
 #include "ir/WellForm.hpp"
-#include "IRGenerator.hpp"
 #include "opt/ConstantPropagation.hpp"
 #include "opt/FunctionInline.hpp"
 #include "opt/MemToReg.hpp"
@@ -40,15 +39,16 @@
 #include "opt/SimplifyCFG.hpp"
 #include "opt/SubexprElimination.hpp"
 #include "opt/TailDuplicate.hpp"
-#include "Type.hpp"
-
-#ifndef DEBUG_TOKEN_TYPE_NAME
-#define DEBUG_TOKEN_TYPE_NAME
-#endif
-#include "Error.hpp"
-#include "Grammer.hpp"
-#include "Lexer.hpp"
-#include "Token.hpp"
+#include "sysy/ASTContext.hpp"
+#include "sysy/ASTNode.hpp"
+#include "sysy/ASTPrinter.hpp"
+#include "sysy/CSTVisitor.hpp"
+#include "sysy/Error.hpp"
+#include "sysy/Grammer.hpp"
+#include "sysy/IRGenerator.hpp"
+#include "sysy/Lexer.hpp"
+#include "sysy/Token.hpp"
+#include "sysy/Type.hpp"
 #include "util/StackTrace.hpp"
 
 std::optional<std::string> read_file() {

@@ -2,9 +2,9 @@
 
 #include <ostream>
 
-#include "ASTNode.hpp"
-
 namespace sysy {
+class CompUnit;
+
 class ASTPrinter {
     std::ostream& os;
 

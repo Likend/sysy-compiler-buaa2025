@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <vector>
 
-#include "Token.hpp"
+#include "sysy/Token.hpp"
 
 namespace sysy {
 

@@ -1,12 +1,9 @@
 #include "IRGenerator.hpp"
 
-#include <iostream>
 #include <memory>
 #include <string>
 #include <vector>
 
-#include "ASTNode.hpp"
-#include "ExprEvaluator.hpp"
 #include "ir/BasicBlock.hpp"
 #include "ir/Constants.hpp"
 #include "ir/Function.hpp"
@@ -14,7 +11,9 @@
 #include "ir/LLVMContext.hpp"
 #include "ir/Module.hpp"
 #include "ir/Type.hpp"
-#include "Type.hpp"
+#include "sysy/ASTNode.hpp"
+#include "sysy/ExprEvaluator.hpp"
+#include "sysy/Type.hpp"
 
 using namespace std::string_literals;
 using namespace sysy;
@@ -131,7 +130,7 @@ ir::Constant* IRGenWorker::PrepareGlobalArrayInitializer(
     std::vector<ir::Constant*> initConstants(arrTy->getSize(), constZero);
     for (size_t i = 0; i < std::min(vd->init_size(), arrTy->getSize()); i++) {
         Expr* currInitExpr = vd->inits()[i];
-        auto eval         = exprConstEvaluator(currInitExpr);
+        auto  eval         = exprConstEvaluator(currInitExpr);
         if (eval) {
             initConstants[i] = ir::ConstantInt::get(builder.getInt32Ty(),
                                                     eval.getSuccess().Val);
@@ -157,7 +156,7 @@ ir::Constant* IRGenWorker::PrepareGlobalVarInitializer(
 
     ASSERT(vd->init_size() == 1);
     Expr* currInitExpr = vd->inits()[0];
-    auto eval         = exprConstEvaluator(currInitExpr);
+    auto  eval         = exprConstEvaluator(currInitExpr);
     if (eval) {
         ASSERT(allocTy->isIntegerTy());
         return ir::ConstantInt::get(static_cast<ir::IntegerType*>(allocTy),
@@ -183,14 +182,14 @@ void IRGenWorker::visitLocalVarDecl(VarDecl* vd) {
             ir::Value* currInitAddr =
                 builder.CreateGEP(baseTy, allocAddr, {builder.getInt32(i)},
                                   "ptr.arr." + std::to_string(i));
-            Expr*       currInitExpr = vd->inits()[i];
+            Expr*      currInitExpr = vd->inits()[i];
             ir::Value* currInitVal =
                 exprValueEvaluator.evalRValue(currInitExpr).value;
             builder.CreateStore(currInitVal, currInitAddr);
         }
     } else {
         if (vd->init_size() > 0) {
-            Expr*       initExpr = vd->inits()[0];
+            Expr*      initExpr = vd->inits()[0];
             ir::Value* initVal  = exprValueEvaluator.evalRValue(initExpr).value;
             builder.CreateStore(initVal, allocAddr);
         } else {
@@ -310,7 +309,7 @@ void IRGenWorker::visitStmt(IfStmt* is) {
 }
 
 void IRGenWorker::visitStmt(WhileStmt* ws) {
-    Expr*  cond = ws->getCond();
+    Expr* cond = ws->getCond();
     Stmt* stmt = ws->getStmt();
 
     ir::BasicBlock* condBB = ir::BasicBlock::Create(
@@ -352,7 +351,7 @@ void IRGenWorker::visitStmt(ContinueStmt* cs) {
 }
 
 void IRGenWorker::visitStmt(ReturnStmt* rs) {
-    Expr*       retExpr = rs->getReturnExpr();
+    Expr*      retExpr = rs->getReturnExpr();
     ir::Value* retVal  = exprValueEvaluator.evalRValue(retExpr).value;
     builder.CreateRet(retVal);
 }

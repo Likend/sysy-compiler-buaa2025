@@ -5,10 +5,10 @@
 #include <unordered_map>
 #include <vector>
 
-#include "ASTNode.hpp"
 #include "ir/BasicBlock.hpp"
 #include "ir/IRBuilder.hpp"
 #include "ir/Value.hpp"
+#include "sysy/ASTNode.hpp"
 #include "util/AdtHelper.hpp"
 
 namespace sysy {

@@ -7,8 +7,8 @@
 #include <string_view>
 #include <vector>
 
-#include "Token.hpp"
-#include "Type.hpp"
+#include "sysy/Token.hpp"
+#include "sysy/Type.hpp"
 #include "util/assert.hpp"
 #include "util/iterator_range.hpp"
 #include "util/scope_hash_set.hpp"

@@ -4,10 +4,10 @@
 #include <optional>
 #include <sstream>
 
-#include "Error.hpp"
-#include "ExprEvaluator.hpp"
-#include "Token.hpp"
-#include "Type.hpp"
+#include "sysy/Error.hpp"
+#include "sysy/ExprEvaluator.hpp"
+#include "sysy/Token.hpp"
+#include "sysy/Type.hpp"
 #include "util/assert.hpp"
 #include "util/ConstArray.hpp"
 

@@ -1,4 +1,4 @@
-#include "Error.hpp"
+#include "sysy/Error.hpp"
 
 #include <cstdint>
 

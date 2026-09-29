@@ -8,9 +8,9 @@
 #include <variant>
 #include <vector>
 
-#include "Error.hpp"
-#include "Lexer.hpp"
-#include "Token.hpp"
+#include "sysy/Error.hpp"
+#include "sysy/Lexer.hpp"
+#include "sysy/Token.hpp"
 #include "util/assert.hpp"
 #include "util/lambda_overload.hpp"
 

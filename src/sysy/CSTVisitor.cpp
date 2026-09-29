@@ -6,13 +6,13 @@
 #include <string_view>
 #include <variant>
 
-#include "ASTContext.hpp"
-#include "ASTNode.hpp"
-#include "Error.hpp"
-#include "Grammer.hpp"
-#include "SymbolTable.hpp"
-#include "Token.hpp"
-#include "Type.hpp"
+#include "sysy/ASTContext.hpp"
+#include "sysy/ASTNode.hpp"
+#include "sysy/Error.hpp"
+#include "sysy/Grammer.hpp"
+#include "sysy/SymbolTable.hpp"
+#include "sysy/Token.hpp"
+#include "sysy/Type.hpp"
 #include "util/assert.hpp"
 #include "util/lambda_overload.hpp"
 

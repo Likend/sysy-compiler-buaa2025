@@ -7,8 +7,8 @@
 #include <utility>
 #include <variant>
 
-#include "Lexer.hpp"
-#include "Token.hpp"
+#include "sysy/Lexer.hpp"
+#include "sysy/Token.hpp"
 #include "util/assert.hpp"
 #include "util/iterator_transform.hpp"
 #include "util/lambda_overload.hpp"

@@ -3,11 +3,12 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "ASTNode.hpp"
 #include "ir/BasicBlock.hpp"
 #include "ir/Value.hpp"
-#include "Type.hpp"
+#include "sysy/ASTNode.hpp"
+#include "sysy/Type.hpp"
 #include "util/assert.hpp"
+
 
 using namespace sysy;
 
