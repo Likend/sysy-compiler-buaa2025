@@ -16,6 +16,7 @@ if (WIN32 AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     add_compile_options(-gcodeview)
     # 通知 lld 链接器生成对应的 .pdb 文件
     add_link_options(-Wl,--pdb=)
+    add_compile_options(-gdwarf) # For LLDB
 endif()
 
 if(UNIX AND NOT APPLE)

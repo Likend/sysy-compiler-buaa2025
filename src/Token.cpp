@@ -46,10 +46,13 @@ int32_t Token::evaluateIntLiteral() const {
 
 std::string Token::evaluateStrLiteral() const {
     ASSERT(type == Type::STRCON);
+    ASSERT(content.length() >= 2);
+    ASSERT(content.front() == '"');
+    ASSERT(content.back() == '"');
 
     std::string str;
     bool        escape = false;
-    for (char c : content) {
+    for (char c : content.substr(1, content.size() - 2)) {
         if (!escape) {
             if (c == '\\')
                 escape = true;

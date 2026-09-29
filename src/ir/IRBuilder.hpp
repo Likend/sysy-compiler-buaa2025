@@ -52,10 +52,13 @@ class IRBuilder {
         return gv;
     }
     ConstantInt* getInt1(bool v) {
-        return ConstantInt::get(getInt1Ty(), static_cast<int32_t>(v));
+        return ConstantInt::get(getInt1Ty(), static_cast<std::int32_t>(v));
     };
-    ConstantInt* getInt32(uint32_t v) {
-        return ConstantInt::get(getInt32Ty(), static_cast<int32_t>(v));
+    ConstantInt* getInt8(std::uint8_t v) {
+        return ConstantInt::get(getInt8Ty(), static_cast<std::int32_t>(v));
+    }
+    ConstantInt* getInt32(std::uint32_t v) {
+        return ConstantInt::get(getInt32Ty(), static_cast<std::int32_t>(v));
     }
     PoisonValue* getPoisonPtr() { return PoisonValue::get(getPtrTy()); }
 
@@ -83,6 +86,7 @@ class IRBuilder {
     }
     CallInst* CreateCall(FunctionType* fTy, Value* callee,
                          const std::vector<Value*>& args, std::string name) {
+        if (fTy->getReturnType()->isVoidTy()) name.clear();
         auto* inst = new CallInst{fTy, callee, args, std::move(name)};
         bb->push_back(inst);
         return inst;

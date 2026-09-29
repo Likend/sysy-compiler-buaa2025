@@ -1,5 +1,6 @@
 #include "IRGenerator.hpp"
 
+#include <iostream>
 #include <memory>
 #include <string>
 #include <vector>
@@ -149,7 +150,7 @@ ir::Constant* IRGenWorker::PrepareGlobalArrayInitializer(
 }
 
 ir::Constant* IRGenWorker::PrepareGlobalVarInitializer(
-    VarDecl* vd, ir::Type* /*allocTy*/, ir::GlobalVariable* allocAddr) {
+    VarDecl* vd, ir::Type* allocTy, ir::GlobalVariable* allocAddr) {
     auto* constZero = ir::ConstantInt::get(builder.getInt32Ty(), 0);
 
     if (vd->init_empty()) return constZero;
@@ -158,7 +159,8 @@ ir::Constant* IRGenWorker::PrepareGlobalVarInitializer(
     Exp* currInitExpr = vd->inits()[0];
     auto eval         = exprConstEvaluator(currInitExpr);
     if (eval) {
-        return ir::ConstantInt::get(builder.getInt32Ty(),
+        ASSERT(allocTy->isIntegerTy());
+        return ir::ConstantInt::get(static_cast<ir::IntegerType*>(allocTy),
                                     eval.getSuccess().Val);
     } else {
         ir::Value* currInitVal =
@@ -258,8 +260,9 @@ void IRGenWorker::visitStmt(Stmt* s) {
         visitStmt(rs);
     } else if (auto* ds = dynamic_cast<DeclStmt*>(s)) {
         visitStmt(ds);
+    } else {
+        UNREACHABLE();
     }
-    UNREACHABLE();
 }
 
 void IRGenWorker::visitStmt(ExpStmt* es) {

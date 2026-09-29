@@ -43,7 +43,6 @@ static std::ostream& operator<<(std::ostream& os, PrefixType type) {
             os << '%';
             break;
     }
-    UNREACHABLE();
     return os;
 }
 

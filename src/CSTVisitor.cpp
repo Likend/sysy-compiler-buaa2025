@@ -535,20 +535,20 @@ Stmt* CSTVisitWorker::visitPrintfStmt(const CSTNode& node) {
 
     auto* ret = ctx.Make<ExpStmt>(printfToken);
 
-    auto emitCall = [&](FuncDecl* fd, Exp* exp) {
-        auto* funcRef = ctx.Make<DeclRefExp>(printfToken);
+    auto emitCall = [&](FuncDecl* fd, Exp* expr) {
+        auto* funcRef = ctx.Make<DeclRefExp>(fd->getKeywordToken());
         funcRef->LinkDecl(fd);
         auto* funcPointer = ctx.Make<CastExpr>(
             funcRef, PointerType::get(funcRef->getQualType()),
             CastExpr::FunctionToPointerDecay);
-        auto* callExp = ctx.Make<FuncCallExp>(funcPointer);
-        if (auto* aty = dynamic_cast<ArrayType*>(exp->getType())) {
-            exp = ctx.Make<CastExpr>(exp, aty->decayToPointerType(),
-                                     CastExpr::ArrayToPointerDecay);
+        auto* callExpr = ctx.Make<FuncCallExp>(funcPointer);
+        if (auto* aTy = dynamic_cast<ArrayType*>(expr->getType())) {
+            expr = ctx.Make<CastExpr>(expr, aTy->decayToPointerType(),
+                                      CastExpr::ArrayToPointerDecay);
         }
-        callExp->params_push_back(exp);
-        callExp->EndParams();
-        ret->push_back(callExp);
+        callExpr->params_push_back(expr);
+        callExpr->EndParams();
+        ret->push_back(callExpr);
     };
 
     std::string strLiteral = strcon.evaluateStrLiteral();
@@ -566,8 +566,7 @@ Stmt* CSTVisitWorker::visitPrintfStmt(const CSTNode& node) {
 
     auto strIt = strLiteral.begin();
     while (strIt != strLiteral.end()) {
-        char c = *strIt;
-        ++strIt;
+        char c = *strIt++;
         if (c != '%') {
             buffer.push_back(c);
             continue;
@@ -585,7 +584,7 @@ Stmt* CSTVisitWorker::visitPrintfStmt(const CSTNode& node) {
             goto end;
         }
 
-        char      op = *strIt;
+        char      op = *strIt++;
         FuncDecl* func;
         switch (op) {
             case 'd':
@@ -610,6 +609,11 @@ Stmt* CSTVisitWorker::visitPrintfStmt(const CSTNode& node) {
         } else {
             emitCall(func, exp);
         }
+    }
+    if (!buffer.empty()) {
+        auto* str = ctx.Make<StringLiteralExp>(strcon, std::move(buffer));
+        buffer.clear();  // buffer consumed
+        emitCall(builtinPutStr, str);
     }
 end:
     if (expIt != expRange.end()) {
@@ -862,7 +866,7 @@ void CSTVisitWorker::DefineBuiltinDecl(CompUnit* cu) {
 FuncDecl* CSTVisitWorker::BuildBuiltinFuncDecl(
     std::string_view funcName, Type* returnType,
     std::initializer_list<Type*> paramsType) {
-    Token name{Token::Type::STRCON, funcName};
+    Token name{Token::Type::IDENFR, funcName};
     auto* fd = ctx.Make<FuncDecl>(returnType, name);
     for (Type* ty : paramsType) {
         auto* paramDecl = ctx.Make<VarDecl>(ty, Token{});

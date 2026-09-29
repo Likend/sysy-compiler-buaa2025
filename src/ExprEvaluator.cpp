@@ -202,13 +202,20 @@ auto ExprValueEvaluator::evalRValue(Exp* e) -> result {
         return evalRValue(boe);
     else if (auto* uoe = dynamic_cast<UnaryOpExp*>(e))
         return evalRValue(uoe);
-
+    else if (auto* ce = dynamic_cast<CastExpr*>(e))
+        return evalRValue(ce);
     UNREACHABLE();
 }
 
 auto ExprValueEvaluator::evalRValue(IntLiteralExp* ile) -> result {
     NOT_NULL(ile);
-    return {/*value=*/builder.getInt32(ile->getValue())};
+    Type* type = ile->getType();
+    if (type->isIntType()) {
+        return {/*value=*/builder.getInt32(ile->getValue())};
+    } else if (type->isCharType()) {
+        return {/*value=*/builder.getInt8(ile->getValue())};
+    }
+    UNREACHABLE();
 }
 
 auto ExprValueEvaluator::evalRValue(StringLiteralExp* sle) -> result {
