@@ -240,16 +240,17 @@ bool runPipeline(std::string src) {
     sysy::ASTContext astCtx;
     sysy::CSTVisitor cstVisitor{astCtx};
 
-    ir::LLVMContext   llvmContext;
-    sysy::IRGenerator irGenerator{llvmContext};
-
     sysy::CompUnit* compUnit = cstVisitor(*cst);
     PrintSymbolRecord(compUnit);
     astPrinter(compUnit);
-    std::unique_ptr<ir::Module> module = irGenerator(compUnit);
 
     bool hasError = PrintErrorInfos();
     if (hasError) return false;
+
+    ir::LLVMContext   llvmContext;
+    sysy::IRGenerator irGenerator{llvmContext};
+
+    std::unique_ptr<ir::Module> module = irGenerator(compUnit);
 
     std::ofstream ir_file{"llvm_ir.txt", std::ios_base::out};
     std::ofstream ir1_file{"llvm_ir1.txt", std::ios_base::out};
