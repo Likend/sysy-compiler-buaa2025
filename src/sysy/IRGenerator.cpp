@@ -321,7 +321,8 @@ void IRGenWorker::visitStmt(WhileStmt* ws) {
     if (stmt)
         loopBB = ir::BasicBlock::Create(builder.getContext(), "loop.block",
                                         builder.GetInsertBlock()->parent());
-
+    builder.CreateBr(condBB);
+    builder.SetInsertPoint(condBB);
     exprValueEvaluator.evalCondition(cond, loopBB, endBB);
 
     if (stmt) {
