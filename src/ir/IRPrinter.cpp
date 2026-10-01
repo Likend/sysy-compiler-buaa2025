@@ -365,6 +365,7 @@ std::ostream& operator<<(std::ostream& os, const Type* type) {
                 os << deli();
                 os << ty;
             }
+            os << ')';
             break;
         }
         case Type::PointerTyID:
