@@ -93,28 +93,34 @@ bool MipsPrinterPass::doInitialization(ir::Module& m) {
 
     for (ir::Function& f : m) {
         if (f.isDeclaration()) {
-            if (f.getName() == "getint") {
-                os << "getint:\n"
+            if (f.getName() == "get_int") {
+                os << "get_int:\n"
                       "    li $v0, 5\n"
                       "    syscall\n"
                       "    jr $ra\n\n";
-            } else if (f.getName() == "getchar") {
-                os << "getchar:\n"
+            } else if (f.getName() == "get_char") {
+                os << "get_char:\n"
                       "    li $v0, 12\n"
                       "    syscall\n"
                       "    jr $ra\n\n";
-            } else if (f.getName() == "putint") {
-                os << "putint:\n"
+            } else if (f.getName() == "get_str") {
+                os << "get_str:\n"
+                      "    li $v0, 8\n"
+                      "    li $a1, 0x7fffffff\n"
+                      "    syscall\n"
+                      "    jr $ra\n\n";
+            } else if (f.getName() == "put_int") {
+                os << "put_int:\n"
                       "    li $v0, 1\n"
                       "    syscall\n"
                       "    jr $ra\n\n";
-            } else if (f.getName() == "putch") {
-                os << "putch:\n"
+            } else if (f.getName() == "put_char") {
+                os << "put_char:\n"
                       "    li $v0, 11\n"
                       "    syscall\n"
                       "    jr $ra\n\n";
-            } else if (f.getName() == "putstr") {
-                os << "putstr:\n"
+            } else if (f.getName() == "put_str") {
+                os << "put_str:\n"
                       "    li $v0, 4\n"
                       "    syscall\n"
                       "    jr $ra\n\n";
