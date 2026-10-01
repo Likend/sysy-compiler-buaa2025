@@ -271,7 +271,13 @@ void ASTPrinterWorker::printStringLiteralExpr(StringLiteralExpr* sle) {
 }
 void ASTPrinterWorker::printDeclRefExpr(DeclRefExpr* dre) {
     printASTNode(dre, "DeclRefExpr", dre->getQualType());
-    os << " ref " << dre->getDecl()->getName() << '\n';
+    os << " ref ";
+    if (Decl* decl = dre->getDecl()) {
+        os << decl->getName();
+    } else {
+        os << "<undefined>";
+    }
+    os << '\n';
 }
 void ASTPrinterWorker::printCastExpr(CastExpr* ce) {
     printASTNode(ce, "CastExpr", ce->getQualType());
