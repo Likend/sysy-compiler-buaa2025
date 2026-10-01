@@ -270,18 +270,12 @@ auto ExprValueEvaluator::evalRValue(FuncCallExpr* fce) -> result {
 
 auto ExprValueEvaluator::evalRValue(DeclRefExpr* dre) -> result {
     NOT_NULL(dre);
-
-    ir::Value* addr = evalLValue(dre).value;
-    return {
-        builder.CreateLoad(dre->getType()->toIr(builder), addr, "load.dre")};
+    return evalLValue(dre);
 }
 
 auto ExprValueEvaluator::evalRValue(ArrayAccessExpr* aae) -> result {
     NOT_NULL(aae);
-
-    ir::Value* addr = evalLValue(aae).value;
-    return {
-        builder.CreateLoad(aae->getType()->toIr(builder), addr, "load.aae")};
+    return evalLValue(aae);
 }
 
 auto ExprValueEvaluator::evalRValue(BinaryOpExpr* boe) -> result {
