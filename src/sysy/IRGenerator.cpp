@@ -14,6 +14,7 @@
 #include "sysy/ASTNode.hpp"
 #include "sysy/ExprEvaluator.hpp"
 #include "sysy/Type.hpp"
+#include "util/assert.hpp"
 
 using namespace std::string_literals;
 using namespace sysy;
@@ -90,6 +91,8 @@ void IRGenWorker::visitCompUnit(CompUnit* cu) {
             visitGlobalVarDecl(varDecl);
         } else if (auto* funcDecl = dynamic_cast<FuncDecl*>(globalDecl)) {
             visitFuncDecl(funcDecl);
+        } else {
+            UNREACHABLE();
         }
     }
 }
@@ -353,9 +356,12 @@ void IRGenWorker::visitStmt(ContinueStmt* cs) {
 }
 
 void IRGenWorker::visitStmt(ReturnStmt* rs) {
-    Expr*      retExpr = rs->getReturnExpr();
-    ir::Value* retVal  = exprValueEvaluator.evalRValue(retExpr).value;
-    builder.CreateRet(retVal);
+    if (Expr* retExpr = rs->getReturnExpr()) {
+        ir::Value* retVal = exprValueEvaluator.evalRValue(retExpr).value;
+        builder.CreateRet(retVal);
+    } else {
+        builder.CreateRetVoid();
+    }
 }
 
 void IRGenWorker::visitStmt(DeclStmt* ds) {

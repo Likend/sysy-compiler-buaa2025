@@ -795,14 +795,17 @@ FuncDecl* CSTVisitWorker::visitFuncDecl(const CSTNode& node) {
     funcDecl->setBlock(block);
 
     // Check return statement exist or not
-    if (!returnType->isVoidType()) {
-        auto stmtIsReturn = [](Stmt* stmt) {
-            return dynamic_cast<ReturnStmt*>(stmt) != nullptr;
-        };
-        if (block->empty() || !stmtIsReturn(block->back())) {
+    auto stmtIsReturn = [](Stmt* stmt) {
+        return dynamic_cast<ReturnStmt*>(stmt) != nullptr;
+    };
+    if (block->empty() || !stmtIsReturn(block->back())) {
+        if (!returnType->isVoidType()) {
             reportError(ErrorInfo::Type::MISSING_RETURN,
                         blockNode[Token::Type::RBRACE],
                         "Non-void function does not return a value");
+        } else {
+            block->push_back(
+                ctx.Make<ReturnStmt>(Token{Token::Type::RETURNTK}));
         }
     }
 
