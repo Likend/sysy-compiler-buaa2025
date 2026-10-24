@@ -861,9 +861,9 @@ void CSTVisitWorker::DefineBuiltinDecl(CompUnit* cu) {
     builtinPutChar = BuildBuiltinFuncDecl("put_char", Type::getVoidType(),
                                           {Type::getCharType()});
     cu->push_back(builtinPutChar);
-    // void put_str(char *str);
+    // void put_string(char *str);
     builtinPutStr =
-        BuildBuiltinFuncDecl("put_str", Type::getVoidType(), {charPointer});
+        BuildBuiltinFuncDecl("put_string", Type::getVoidType(), {charPointer});
     cu->push_back(builtinPutStr);
 }
 

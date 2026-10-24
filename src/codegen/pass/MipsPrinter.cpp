@@ -103,8 +103,8 @@ bool MipsPrinterPass::doInitialization(ir::Module& m) {
                       "    li $v0, 12\n"
                       "    syscall\n"
                       "    jr $ra\n\n";
-            } else if (f.getName() == "get_str") {
-                os << "get_str:\n"
+            } else if (f.getName() == "get_string") {
+                os << "get_string:\n"
                       "    li $v0, 8\n"
                       "    li $a1, 0x7fffffff\n"
                       "    syscall\n"
@@ -119,8 +119,8 @@ bool MipsPrinterPass::doInitialization(ir::Module& m) {
                       "    li $v0, 11\n"
                       "    syscall\n"
                       "    jr $ra\n\n";
-            } else if (f.getName() == "put_str") {
-                os << "put_str:\n"
+            } else if (f.getName() == "put_string") {
+                os << "put_string:\n"
                       "    li $v0, 4\n"
                       "    syscall\n"
                       "    jr $ra\n\n";
