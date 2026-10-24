@@ -400,7 +400,7 @@ DEFINE(UNARY_EXP, OR(CONCAT(t(IDENFR), t(LPARENT), OPTIONAL(n(FUNC_RPARAMS)),
                             tr(RPARENT, MISSING_RPAREN)),  // 函数调用
                      n(PRIMARY_EXP),                       // PrimaryExp
                      CONCAT(n(UNARY_OP), n(UNARY_EXP)),    // 一元运算符
-                     CONCAT(t(LPARENT), n(BTYPE), t(RPARENT),
+                     CONCAT(t(LPARENT), n(BTYPE), tr(RPARENT, MISSING_RPAREN),
                             n(UNARY_EXP))));  // 显式类型转换
 DEFINE(UNARY_OP, OR(t(PLUS), t(MINU), t(NOT)));
 DEFINE(FUNC_RPARAMS, CONCAT(n(EXP), SEVERAL(CONCAT(t(COMMA), n(EXP)))));
