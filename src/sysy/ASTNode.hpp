@@ -291,7 +291,7 @@ class ReturnStmt final : public Stmt {
     Expr* retExpr;  // nullable
 
    public:
-    ReturnStmt(Token returnToken, Expr* retExpr)
+    ReturnStmt(Token returnToken, Expr* retExpr = nullptr)
         : Stmt(returnToken), retExpr(retExpr) {}
 
     Expr* getReturnExpr() const { return retExpr; }
