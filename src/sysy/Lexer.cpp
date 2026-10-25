@@ -6,11 +6,13 @@
 #include <string_view>
 #include <variant>
 
+#include "sysy/Error.hpp"
 #include "sysy/Token.hpp"
 #include "util/assert.hpp"
 
 using namespace sysy;
 
+namespace {
 using It = std::string_view::const_iterator;
 
 struct WhiteSpaceMatcher {
@@ -246,12 +248,10 @@ struct DelimiterMatcher {
     }
 
     bool enter_condition(char c) {
-        auto& state = reinterpret_cast<State&>(this->state);
-        state.opt   = first_opt(c);
-        bool ret    = state.opt != ERROR;
-        if (ret) {
-            state.first_char = c;
-        }
+        auto& state      = reinterpret_cast<State&>(this->state);
+        state.first_char = c;
+        state.opt        = first_opt(c);
+        bool ret         = state.opt != ERROR;
         return ret;
     }
 
@@ -264,12 +264,18 @@ struct DelimiterMatcher {
 #define HANDLE_DELIMITER_KEYWORDS(X, Y) \
     case from_str(Y):                   \
         return Token::Type::X;
-
                     EXPAND_DELIMITER_KEYWORDS
-
 #undef HANDLE_DELIMITER_KEYWORDS
+
+                    case from_str("&"):
+                        return Token::buildType(Token::Type::AND,
+                                                /*isError=*/true);
+                    case from_str("|"):
+                        return Token::buildType(Token::Type::OR,
+                                                /*isError=*/true);
+                    default:
+                        return Token::Type::ERROR;
                 }
-                return Token::Type::ERROR;
             case ERROR:
                 return Token::Type::ERROR;
             case TO_END:
@@ -365,6 +371,7 @@ struct GeneralMatcher {
 using TokenMatcher =
     GeneralMatcher<WhiteSpaceMatcher, SlashMatcher, NumberMatcher, CharMatcher,
                    IdentMatcher, StringMatcher, DelimiterMatcher>;
+}  // namespace
 
 Token Lexer::TokenIterator::get_next_token() {
     It end = src.cend();
@@ -402,5 +409,11 @@ Token Lexer::TokenIterator::get_next_token() {
     std::size_t      end_distance = std::distance(src.cbegin(), it);
     std::string_view content =
         src.substr(begin_distance, end_distance - begin_distance);
-    return {tok_type, content, begin_line, begin_col};
+    Token tok = {tok_type, content, begin_line, begin_col};
+
+    if (tok.isError()) {
+        reportError(ErrorInfo::Type::ERROR_TOKEN, tok, "Error token");
+    }
+
+    return tok;
 }

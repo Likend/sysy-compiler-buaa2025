@@ -6,10 +6,13 @@
 
 using namespace sysy;
 
-int32_t Token::evaluateIntLiteral() const {
+using u32 = std::uint32_t;
+using i32 = std::int32_t;
+
+i32 Token::evaluateIntLiteral() const {
     switch (type) {
         case Type::INTCON: {
-            int32_t result = 0;
+            i32 result = 0;
             for (char c : content) {
                 result = result * 10 + (c - '0');
             }
@@ -19,24 +22,24 @@ int32_t Token::evaluateIntLiteral() const {
             if (content[1] == '\\') {
                 switch (content[2]) {
                         // clang-format off
-                    case 'a': return static_cast<int32_t>('\a');
-                    case 'b': return static_cast<int32_t>('\b');
-                    case 'f': return static_cast<int32_t>('\f');
-                    case 'n': return static_cast<int32_t>('\n');
-                    case 'r': return static_cast<int32_t>('\r');
-                    case 't': return static_cast<int32_t>('\t');
-                    case 'v': return static_cast<int32_t>('\v');
-                    case '0': return static_cast<int32_t>('\0');
+                    case 'a': return static_cast<i32>('\a');
+                    case 'b': return static_cast<i32>('\b');
+                    case 'f': return static_cast<i32>('\f');
+                    case 'n': return static_cast<i32>('\n');
+                    case 'r': return static_cast<i32>('\r');
+                    case 't': return static_cast<i32>('\t');
+                    case 'v': return static_cast<i32>('\v');
+                    case '0': return static_cast<i32>('\0');
                         // clang-format on
                     case '\\':
                     case '\'':
                     case '\"':
                     case '\?':
                     default:
-                        return static_cast<int32_t>(content[2]);
+                        return static_cast<i32>(content[2]);
                 }
             } else {
-                return static_cast<int32_t>(content[1]);
+                return static_cast<i32>(content[1]);
             }
         }
 
@@ -82,6 +85,24 @@ std::string Token::evaluateStrLiteral() const {
     return str;
 }
 
+static bool TypeIsError(Token::Type type) {
+    return static_cast<u32>(type) & static_cast<u32>(Token::Type::ERROR);
+}
+static Token::Type TypeGetInfer(Token::Type type) {
+    return static_cast<Token::Type>(static_cast<u32>(type) &
+                                    ~static_cast<u32>(Token::Type::ERROR));
+}
+
+bool Token::isError() const { return TypeIsError(type); }
+
+auto Token::getInferType() const -> Type { return TypeGetInfer(type); }
+
+auto Token::buildType(Type inferType, bool isError) -> Type {
+    u32 type_value =
+        static_cast<u32>(inferType) | (static_cast<u32>(isError) << 31);
+    return static_cast<Type>(type_value);
+}
+
 std::string_view sysy::token_type_name(Token::Type type) {
     switch (type) {
 #define HANDEL_CONSTANT_KEYWORD(X) \
@@ -115,10 +136,10 @@ const std::unordered_map<std::string_view, Token::Type>
 #undef HANDLE_RESERVED_KEYWORD
 
 std::ostream& sysy::operator<<(std::ostream& os, Token::Type type) {
-    if (type == Token::Type::ERROR)
-        return os << "ERROR TOKEN!";
-    else if (type != Token::Type::NONE)
-        return os << token_type_name(type);
+    if (TypeIsError(type)) os << "ERROR_";
+    if (type != Token::Type::NONE)
+        os << token_type_name(TypeGetInfer(type));
     else
-        return os;
+        os << "NONE";
+    return os;
 }

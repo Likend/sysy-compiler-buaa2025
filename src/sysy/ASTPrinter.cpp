@@ -4,6 +4,7 @@
 
 #include "sysy/ASTNode.hpp"
 #include "sysy/Type.hpp"
+#include "util/assert.hpp"
 
 using namespace sysy;
 
@@ -293,6 +294,7 @@ void ASTPrinterWorker::printCastExpr(CastExpr* ce) {
             case CastExpr::IntegralCast:
                 return "IntegralCast";
         }
+        UNREACHABLE();
     };
     os << kindName() << '\n';
 
@@ -322,7 +324,7 @@ void ASTPrinterWorker::printArrayAccessExpr(ArrayAccessExpr* aae) {
 }
 void ASTPrinterWorker::printBinaryOpExpr(BinaryOpExpr* boe) {
     printASTNode(boe, "BinaryOpExpr", boe->getQualType());
-    os << ' ' << boe->getOperatorToken().type;
+    os << ' ' << boe->getOperatorToken().getInferType();
     os << '\n';
 
     level++;
@@ -332,7 +334,7 @@ void ASTPrinterWorker::printBinaryOpExpr(BinaryOpExpr* boe) {
 }
 void ASTPrinterWorker::printUnaryOpExpr(UnaryOpExpr* uoe) {
     printASTNode(uoe, "UnaryOpExpr", uoe->getQualType());
-    os << ' ' << uoe->getOperatorToken().type;
+    os << ' ' << uoe->getOperatorToken().getInferType();
     os << '\n';
 
     level++;

@@ -23,8 +23,8 @@ StringLiteralExpr::StringLiteralExpr(Token keyword, std::string value)
 }
 
 DeclRefExpr::DeclRefExpr(Token identifier, Decl* decl) : Expr(identifier) {
-    ASSERT(identifier.type == Token::Type::IDENFR ||
-           identifier.type == Token::Type::PRINTFTK);
+    ASSERT(identifier.getInferType() == Token::Type::IDENFR ||
+           identifier.getInferType() == Token::Type::PRINTFTK);
     if (decl) setQualType(decl->getQualType());
 }
 
@@ -133,7 +133,7 @@ ArrayAccessExpr::ArrayAccessExpr(Token lbrack, Expr* base, Expr* index)
             std::stringstream ss;
             ss << "Array subscript with type '" << index->getQualType()
                << "' is not an intege";
-            reportError(ErrorInfo::Type ::TYPECHECK_SUBSCRIPT_NOT_INTEGER,
+            reportError(ErrorInfo::Type::TYPECHECK_SUBSCRIPT_NOT_INTEGER,
                         lbrack, ss.str());
         }
     } else {
@@ -199,7 +199,7 @@ UnaryOpExpr::UnaryOpExpr(Token opToken, Expr* expr)
         // which should have been reported.
         std::stringstream ss;
         ss << "Invalid argument type '" << type << "' to unary expression";
-        reportError(ErrorInfo::Type ::TYPECHECK_UNARY_EXPR, opToken, ss.str());
+        reportError(ErrorInfo::Type::TYPECHECK_UNARY_EXPR, opToken, ss.str());
     }
 }
 
@@ -207,7 +207,7 @@ void SwitchStmt::push_back(CaseBranch* branch) {
     if (auto it = branches.find(branch); it == branches.end()) {
         branches.emplace_back(branch);
     } else {
-        reportError(ErrorInfo::Type ::DUPLICATE_SWITCH_TAG,
+        reportError(ErrorInfo::Type::DUPLICATE_SWITCH_TAG,
                     branch->getKeywordToken(), "Duplicate case value");
     }
 }

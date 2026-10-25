@@ -62,10 +62,10 @@
 namespace sysy {
 class Token {
    public:
-    // clang-format off
-    enum class Type {
-        NONE, // not a token
+    enum class Type : std::uint32_t {
+        NONE,  // not a token
 
+    // clang-format off
 #define HANDEL_CONSTANT_KEYWORD(X) X,
 #define HANDLE_RESERVED_KEYWORD(X, V) X,
 #define HANDLE_DELIMITER_KEYWORDS(X, V) X,
@@ -76,19 +76,32 @@ class Token {
 #undef HANDLE_RESERVED_KEYWORD
 #undef HANDLE_DELIMITER_KEYWORDS
 
-        ERROR=-1 // error
-    } type = Token::Type::NONE;
-    // clang-format on
+        ERROR= 1u << 31, // error
+        // clang-format on
+    };
 
-    std::string_view content = {};
+    Token(Type type = Type::NONE, std::string_view content = {},
+          std::size_t line = -1, std::size_t col = -1)
+        : content(content), line(line), col(col), type(type) {}
 
-    std::size_t line = 1;
-    std::size_t col  = 1;
+    std::string_view content;
+
+    std::size_t line;
+    std::size_t col;
 
     constexpr operator bool() const { return type != Token::Type::NONE; }
 
     int32_t     evaluateIntLiteral() const;
     std::string evaluateStrLiteral() const;
+
+    bool isError() const;
+    Type getInferType() const;
+    Type getFullType() const { return type; }
+
+    static Type buildType(Type inferType, bool isError = false);
+
+   private:
+    Type type = Token::Type::NONE;
 };
 
 #ifdef DEBUG_TOKEN_TYPE_NAME

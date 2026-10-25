@@ -75,7 +75,7 @@ bool PrintErrorInfos() {
         output << error.token.line << ' ' << error.type << std::endl;
 #else
         output << error.token.line << ':' << error.token.col << ' '
-               << error.token.type << ' ' << error.token.content << ' '
+               << error.token.getFullType() << ' ' << error.token.content << ' '
                << error.type << ' ' << error.msg << std::endl;
 #endif
     }
@@ -85,7 +85,7 @@ bool PrintErrorInfos() {
 void print_lexer(sysy::Lexer& lexer) {
     std::ofstream output{"./lexer.txt", std::ios_base::out};
     for (const sysy::Token& token : lexer) {
-        output << token.type << ' ' << token.content << '\n';
+        output << token.getFullType() << ' ' << token.content << '\n';
     }
 }
 

@@ -443,7 +443,9 @@ class BinaryOpExpr final : public Expr {
     Expr* getRhsExpr() const { return rhs; }
 
     Token getOperatorToken() const { return getKeywordToken(); }
-    Op getOperator() const { return static_cast<Op>(getOperatorToken().type); }
+    Op    getOperator() const {
+        return static_cast<Op>(getOperatorToken().getInferType());
+    }
 };
 
 class UnaryOpExpr final : public Expr {
@@ -465,6 +467,8 @@ class UnaryOpExpr final : public Expr {
     Expr* getExpr() const { return expr; }
 
     Token getOperatorToken() const { return getKeywordToken(); }
-    Op getOperator() const { return static_cast<Op>(getOperatorToken().type); }
+    Op    getOperator() const {
+        return static_cast<Op>(getOperatorToken().getInferType());
+    }
 };
 }  // namespace sysy

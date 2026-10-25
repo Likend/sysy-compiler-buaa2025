@@ -45,8 +45,8 @@ class Lexer {
         TokenIterator(std::string_view src, It start) : src(src), it(start) {
             do {
                 tok = get_next_token();
-            } while (tok.type == Token::Type::COMMENT ||
-                     tok.type == Token::Type::WHITESPACE);
+            } while (tok.getInferType() == Token::Type::COMMENT ||
+                     tok.getInferType() == Token::Type::WHITESPACE);
         }
 
         TokenIterator(const TokenIterator& other) = default;
@@ -60,8 +60,8 @@ class Lexer {
         TokenIterator& operator++() noexcept {
             do {
                 tok = get_next_token();
-            } while (tok.type == Token::Type::COMMENT ||
-                     tok.type == Token::Type::WHITESPACE);
+            } while (tok.getInferType() == Token::Type::COMMENT ||
+                     tok.getInferType() == Token::Type::WHITESPACE);
             return *this;
         }
 
@@ -72,11 +72,9 @@ class Lexer {
         }
 
         bool operator==(const TokenIterator& other) const noexcept {
-            if (tok.type != other.tok.type) return false;
+            if (tok.getInferType() != other.tok.getInferType()) return false;
             if (tok.content.size() != other.tok.content.size()) return false;
-            if (tok.content.size() == 0) {
-                return true;
-            }
+            if (tok.content.empty()) return true;
             return tok.content.data() == other.tok.content.data();
         }
 

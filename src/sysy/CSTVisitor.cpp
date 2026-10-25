@@ -345,7 +345,7 @@ Stmt* CSTVisitWorker::visitStmt(const CSTNode& node) {
     };
 
     auto invokeTokenChild = [&](const Token& firstToken) -> Stmt* {
-        switch (firstToken.type) {
+        switch (firstToken.getInferType()) {
             case Token::Type::SEMICN:
                 return nullptr;
             case Token::Type::IFTK:
@@ -363,7 +363,7 @@ Stmt* CSTVisitWorker::visitStmt(const CSTNode& node) {
             case Token::Type::PRINTFTK:
                 return visitPrintfStmt(node);
             default:
-                UNEXPECTED_TYPE(firstToken.type);
+                UNEXPECTED_TYPE(firstToken.getInferType());
         }
     };
 
@@ -456,9 +456,9 @@ Stmt* CSTVisitWorker::visitSwitchStmt(const CSTNode& node) {
 //  CaseStmt -> 'case' Number ':' { Stmt } | 'default' ':' { Stmt }
 CaseBranch* CSTVisitWorker::visitCaseBranch(const CSTNode& node) {
     const auto& tagToken = std::get<Token>(*node.begin());
-    if (tagToken.type != Token::Type::CASETK &&
-        tagToken.type != Token::Type::DEFAULTTK) {
-        UNEXPECTED_TYPE(tagToken.type);
+    if (tagToken.getInferType() != Token::Type::CASETK &&
+        tagToken.getInferType() != Token::Type::DEFAULTTK) {
+        UNEXPECTED_TYPE(tagToken.getInferType());
     }
 
     ASSERT_AST_TYPE(CASE_STMT, node);
@@ -521,7 +521,7 @@ Stmt* CSTVisitWorker::visitContinueStmt(const CSTNode& node) {
     Token continueToken = node[Token::Type::CONTINUETK];
     auto* stmt          = ctx.Make<ContinueStmt>(continueToken);
     if (continuableScope.empty()) {
-        reportError(ErrorInfo::Type ::BREAK_CONTINUE_OUT_OF_LOOP, continueToken,
+        reportError(ErrorInfo::Type::BREAK_CONTINUE_OUT_OF_LOOP, continueToken,
                     "'continue' statement not in loop statement");
     } else {
         stmt->setTargetScope(continuableScope.top());
@@ -885,7 +885,7 @@ bool CSTVisitWorker::RegistSymbol(Token identifier, Decl* decl) {
     if (symTab.exist_in_scope(identifier.content)) {
         std::stringstream ss;
         ss << "Redefinition of '" << identifier.content << '\'';
-        reportError(ErrorInfo::Type ::REDEFINED_IDENT, identifier, ss.str());
+        reportError(ErrorInfo::Type::REDEFINED_IDENT, identifier, ss.str());
         return false;
     } else {
         symTab.try_add_symbol(identifier.content, decl);

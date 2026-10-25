@@ -1,6 +1,5 @@
 #include "Grammer.hpp"
 
-#include <cstdint>
 #include <memory>
 #include <ostream>
 #include <type_traits>
@@ -106,7 +105,7 @@ std::ostream& sysy::operator<<(std::ostream& os, CSTNode::Type type) {
 std::ostream& sysy::operator<<(std::ostream& os, const CSTNode& node) {
     auto visitor = overloaded{
         [&os](const Token& token) {
-            os << token.type << ' ' << token.content << std::endl;
+            os << token.getFullType() << ' ' << token.content << std::endl;
         },
         [&os](const std::unique_ptr<CSTNode>& ast_node) { os << *ast_node; }};
 
@@ -200,21 +199,11 @@ template <Token::Type type>
 struct ParseToken {
     bool operator()(ParserContext bundle) {
         Token token = *bundle.it;
-        if (token.type == type) {
+        if (token.getInferType() == type) {
             bundle.container.insert(token);
             ++bundle.it;
             bundle.last_token = token;
             return true;
-        }
-        if (token.type == Token::Type::ERROR) {
-            if ((*token.content.data() == '&' && type == Token::Type::AND) ||
-                (*token.content.data() == '|' && type == Token::Type::OR)) {
-                reportError(ErrorInfo::Type::ERROR_TOKEN, token, "Error token");
-                bundle.container.insert(token);
-                ++bundle.it;
-                bundle.last_token = token;
-                return true;
-            }
         }
         return false;
     }

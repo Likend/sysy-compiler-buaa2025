@@ -49,7 +49,7 @@ struct CSTNode {
         LAND_EXP,
         LOR_EXP,
         CONST_EXP,
-        CASE_STMT
+        CASE_STMT,
     } type;
 
     CSTNode() = default;
@@ -64,7 +64,9 @@ struct CSTNode {
         return std::visit(
             overloaded{
                 [](const CstNodePtr& node) { return ElementKey{node->type}; },
-                [](const Token& token) { return ElementKey{token.type}; }},
+                [](const Token& token) {
+                    return ElementKey{token.getInferType()};
+                }},
             element);
     }
 
