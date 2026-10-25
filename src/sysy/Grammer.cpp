@@ -165,16 +165,19 @@ struct ParserContext {
         Lexer::iterator  it;
         Map::ScopeMarker map_marker;
         Token            token_packup;
+        std::size_t      error_count;
     };
 
     Marker save_marker() {
-        return {it, container.get_scope_marker(), last_token};
+        return {it, container.get_scope_marker(), last_token,
+                error_infos.size()};
     }
 
     void reserve_marker(const Marker& marker) {
         it = marker.it;
         container.pop_scope(marker.map_marker);
         last_token = marker.token_packup;
+        error_infos.resize(marker.error_count);
     }
 
     ParserContext update_container(Map& new_container) const {
