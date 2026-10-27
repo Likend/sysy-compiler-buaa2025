@@ -243,8 +243,8 @@ struct StringMatcher {
 
 struct DelimiterMatcher {
     static constexpr int32_t from_str(const char* str) {
-        return static_cast<uint8_t>(str[0]) |
-               (static_cast<uint8_t>(str[1]) << 8);
+        return static_cast<std::uint8_t>(str[0]) |
+               (static_cast<std::uint8_t>(str[1]) << 8);
     }
 
     bool enter_condition(char c) {
