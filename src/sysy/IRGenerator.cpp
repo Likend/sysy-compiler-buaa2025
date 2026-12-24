@@ -8,6 +8,7 @@
 #include "ir/Constants.hpp"
 #include "ir/Function.hpp"
 #include "ir/GlobalValue.hpp"
+#include "ir/Instructions.hpp"
 #include "ir/LLVMContext.hpp"
 #include "ir/Module.hpp"
 #include "ir/Type.hpp"
@@ -348,19 +349,97 @@ void IRGenWorker::visitStmt(WhileStmt* ws) {
     builder.SetInsertPoint(endBB);
 }
 
-void IRGenWorker::visitStmt(SwitchStmt*) {
-    // todo
+void IRGenWorker::visitStmt(SwitchStmt* ss) {
+    ir::Value*      expr = exprValueEvaluator.evalRValue(ss->getExpr()).value;
+    ir::BasicBlock* entryBB  = builder.GetInsertBlock();
+    ir::Function*   function = entryBB->parent();
+
+    ir::BasicBlock* endBB =
+        ir::BasicBlock::Create(builder.getContext(), "switch.end", function);
+    breakTarget[ss] = endBB;
+
+    ir::BasicBlock* defaultBB = nullptr;  // nullable
+
+    ir::BasicBlock*                prevBranchBB   = nullptr;
+    ir::BasicBlock*                prevCondBB     = nullptr;
+    ir::BasicBlock*                prevCondTrueBB = nullptr;
+    std::optional<CaseBranch::Tag> prevTag;
+    for (CaseBranch* branch : *ss) {
+        CaseBranch::Tag tag = branch->getTag();
+        std::string     branchName;
+        std::string     conditionName;
+        if (tag.isDefault()) {
+            branchName = "switch.default";
+        } else {
+            branchName =
+                "switch." + std::to_string(tag.getCaseNumber()->getValue());
+            conditionName = "switch.cond." +
+                            std::to_string(tag.getCaseNumber()->getValue());
+        }
+
+        // Part 1: A chain of branch basic blocks.
+        // Create new basic block for this branch.
+        ir::BasicBlock* currentBranchBB =
+            ir::BasicBlock::Create(builder.getContext(), branchName, function);
+
+        // Jump directly from previous block if it is not the first block.
+        if (prevBranchBB) {
+            builder.SetInsertPoint(prevBranchBB);
+            builder.CreateBr(currentBranchBB);
+        }
+        prevBranchBB = currentBranchBB;
+
+        // Visit all its statements
+        builder.SetInsertPoint(currentBranchBB);
+        for (Stmt* stmt : *branch) visitStmt(stmt);
+
+        // Part 2: A chain of condition comparison basic blocks.
+        // In this chain, `default` branch would be skipped, since `default`
+        // condition should be moved to the end of the comparison
+        if (tag.isDefault()) {
+            defaultBB = currentBranchBB;
+        } else {
+            ir::BasicBlock* currentCondBB;
+            if (prevCondBB == nullptr) {
+                // The first condition block. Reuse the entry block here.
+                currentCondBB = entryBB;
+            } else {
+                // Create new basic block for previous condition comparison.
+                currentCondBB = ir::BasicBlock::Create(builder.getContext(),
+                                                       conditionName, function);
+                builder.SetInsertPoint(prevCondBB);
+                ir::ICmpInst* cmp = builder.CreateICmpEQ(
+                    expr,
+                    builder.getInt32(prevTag->getCaseNumber()->getValue()),
+                    std::string(prevCondBB->getName()) + ".if");
+                builder.CreateCondBr(cmp, prevCondTrueBB, currentCondBB);
+            }
+
+            prevCondBB     = currentCondBB;
+            prevCondTrueBB = currentBranchBB;
+            prevTag        = tag;
+        }
+    }
+    // Tail of part 2 in the loop. We need to create basic block for the last
+    // condition.
+    builder.SetInsertPoint(prevCondBB);
+    ir::ICmpInst* cmp = builder.CreateICmpEQ(
+        expr, builder.getInt32(prevTag->getCaseNumber()->getValue()),
+        std::string(prevCondBB->getName()) + ".if");
+    builder.CreateCondBr(cmp, prevCondTrueBB, defaultBB ? defaultBB : endBB);
+
+    builder.SetInsertPoint(endBB);
 }
 
 void IRGenWorker::visitStmt(BreakStmt* bs) {
     Stmt*           breakScope = NOT_NULL(bs->getTargetScope());
-    ir::BasicBlock* breakBB    = continueTarget[breakScope];
+    ir::BasicBlock* breakBB    = breakTarget.at(breakScope);
     builder.CreateBr(breakBB);
 }
 
 void IRGenWorker::visitStmt(ContinueStmt* cs) {
     Stmt*           continueScope = NOT_NULL(cs->getTargetScope());
-    ir::BasicBlock* continueBB    = continueTarget[continueScope];
+    ir::BasicBlock* continueBB    = continueTarget.at(continueScope);
     builder.CreateBr(continueBB);
 }
 
