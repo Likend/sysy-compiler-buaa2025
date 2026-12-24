@@ -210,8 +210,14 @@ void IRGenWorker::visitFuncDecl(FuncDecl* fd) {
     ir::FunctionType* fTy = fd->getType()->toIr(builder);
     auto* f = ir::Function::Create(fTy, ir::GlobalValue::ExternalLinkage,
                                    std::string(fd->getName()), *module);
+    // Set argument names
+    auto argDeclIt = fd->param_begin();
+    auto argValIt  = f->arg_begin();
+    for (; argValIt != f->arg_end(); ++argValIt, ++argDeclIt) {
+        argValIt->setName(std::string((*argDeclIt)->getName()));
+    }
 
-    if (Block* block = fd->getBlock()) {
+    if (Block* block = fd->getBlock()) {  // has implementation
         auto* entryBB =
             ir::BasicBlock::Create(builder.getContext(), "entry", f);
         builder.SetInsertPoint(entryBB);
@@ -226,7 +232,8 @@ void IRGenWorker::visitFuncDecl(FuncDecl* fd) {
             ir::Argument& argVal  = *argValIt;
             VarDecl*      argDecl = *argDeclIt;
             ir::Value*    argAddr = builder.CreateEntryBlockAlloca(
-                argVal.getType(), nullptr, "alloc.arg");
+                argVal.getType(), nullptr,
+                "alloc.arg."s.append(argVal.getName()));
             builder.CreateStore(&argVal, argAddr);
             declMap[argDecl] = argAddr;
         }
