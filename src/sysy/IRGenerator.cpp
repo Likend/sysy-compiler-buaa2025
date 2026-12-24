@@ -217,6 +217,8 @@ void IRGenWorker::visitFuncDecl(FuncDecl* fd) {
         argValIt->setName(std::string((*argDeclIt)->getName()));
     }
 
+    declMap[fd] = f;  // The function itself should be seen in its block.
+
     if (Block* block = fd->getBlock()) {  // has implementation
         auto* entryBB =
             ir::BasicBlock::Create(builder.getContext(), "entry", f);
@@ -242,8 +244,6 @@ void IRGenWorker::visitFuncDecl(FuncDecl* fd) {
 
         builder.SetInsertPoint(nullptr);
     }
-
-    declMap[fd] = f;
 }
 
 void IRGenWorker::visitBlock(Block* b) {
