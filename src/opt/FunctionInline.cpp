@@ -191,7 +191,7 @@ void InlineOnce(Function* caller, Function* callee, CallInst* ci) {
     bb->push_back(
         new BranchInst{dynamic_cast<BasicBlock*>(getValue(&callee->front()))});
 
-    if (returns.size() == 0) {
+    if (returns.empty()) {
         ASSERT(ci->use_empty());
     } else if (returns.size() == 1) {
         ci->replaceAllUsesWith(returns[0].first);

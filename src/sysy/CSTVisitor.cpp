@@ -105,6 +105,8 @@ class CSTVisitWorker {
     IntLiteralExpr*  visitNumber(const CSTNode&);
     Type*            visitBType(const CSTNode&);
 
+    Expr* LValDecay(Expr*);
+
     // Helper function
     Expr* visitBinExpr(
         const CSTNode&,
@@ -168,7 +170,7 @@ Expr* CSTVisitWorker::visitPrimaryExpr(const CSTNode& node) {
         return visitExpr(*exp);
     } else if (const CSTNode* lval = node.get(CSTNode::Type::L_VAL)) {
         Expr* e = visitLVal(*lval);
-        e = ctx.Make<CastExpr>(e, e->getQualType(), CastExpr::LValueToRValue);
+        e       = LValDecay(e);
         return e;
     } else if (const CSTNode* number = node.get(CSTNode::Type::NUMBER)) {
         return visitNumber(*number);
@@ -241,14 +243,22 @@ Expr* CSTVisitWorker::visitLVal(const CSTNode& node) {
 
     if (const CSTNode* exprNode = node.get(CSTNode::Type::EXP)) {
         Token lbrackToken = node[Token::Type::LBRACK];
-        if (auto* arrTy = dynamic_cast<ArrayType*>(expr->getType())) {
-            expr = ctx.Make<CastExpr>(expr, arrTy->decayToPointerType(),
-                                      CastExpr::ArrayToPointerDecay);
-        }
+
+        expr = LValDecay(expr);
         expr =
             ctx.Make<ArrayAccessExpr>(lbrackToken, expr, visitExpr(*exprNode));
     }
     return expr;
+}
+
+Expr* CSTVisitWorker::LValDecay(Expr* expr) {
+    if (auto* arrayTy = dynamic_cast<ArrayType*>(expr->getType())) {
+        return ctx.Make<CastExpr>(expr, arrayTy->decayToPointerType(),
+                                  CastExpr::ArrayToPointerDecay);
+    } else {
+        return ctx.Make<CastExpr>(expr, expr->getQualType(),
+                                  CastExpr::LValueToRValue);
+    }
 }
 
 Expr* CSTVisitWorker::visitBinExpr(

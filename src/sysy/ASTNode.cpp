@@ -25,7 +25,7 @@ StringLiteralExpr::StringLiteralExpr(Token keyword, std::string value)
 DeclRefExpr::DeclRefExpr(Token identifier, Decl* decl) : Expr(identifier) {
     ASSERT(identifier.getInferType() == Token::Type::IDENFR ||
            identifier.getInferType() == Token::Type::PRINTFTK);
-    if (decl) setQualType(decl->getQualType());
+    LinkDecl(decl);
 }
 
 void DeclRefExpr::LinkDecl(Decl* decl) {
