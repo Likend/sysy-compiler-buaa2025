@@ -105,7 +105,6 @@ Lattice evaluate(Instruction* inst, LatticeAnalysis& lattices) {
             case CmpInst::ICMP_SGE: res = (l >= r); break;
             case CmpInst::ICMP_SLT: res = (l <  r); break;
             case CmpInst::ICMP_SLE: res = (l <= r); break;
-            DEFAULT_UNREACHABLE();
         }
         // clang-format on
         return {Lattice::Constant, res ? 1 : 0};
@@ -120,7 +119,12 @@ Lattice evaluate(Instruction* inst, LatticeAnalysis& lattices) {
             case CastInst::SExt:  // 目前没有 SExt
             case CastInst::ZExt:
                 return src;
-                DEFAULT_UNREACHABLE();
+            case CastInst::Trunc: {
+                ASSERT(i->getDestTy()->isIntegerTy());
+                auto* destTy = static_cast<IntegerType*>(i->getDestTy());
+                src.constant &= (1 << destTy->getBitWidth()) - 1;
+                return src;
+            }
         }
     }
 

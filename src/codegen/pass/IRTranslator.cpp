@@ -228,7 +228,6 @@ void IRTranslator::translateBranchInst(const ir::BranchInst* i) {
 }
 
 void IRTranslator::translateCastInst(const ir::CastInst* i) {
-    ASSERT_WITH(i->getOpcode() == ir::CastInst::ZExt, "Not support SExt");
     AssignVReg(i, prepareReg(i->getSrc()));
 }
 
