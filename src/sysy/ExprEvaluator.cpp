@@ -73,7 +73,7 @@ auto ExprConstEvaluator::eval(DeclRefExpr* dre, AccessPath path) -> result {
         if (!vd->isConst()) return result::Fail{};
 
         std::size_t accessInitIndex = -1;
-        if (!vd->isArray() && path.size() == 0)
+        if (!vd->isArray() && path.empty())
             accessInitIndex = 0;
         else if (vd->isArray() && path.size() == 1)
             accessInitIndex = path[0].match(
@@ -120,7 +120,7 @@ auto ExprConstEvaluator::eval(ArrayAccessExpr* aae, AccessPath path) -> result {
 }
 
 auto ExprConstEvaluator::eval(BinaryOpExpr* boe, AccessPath path) -> result {
-    if (path.size() > 0) return result::Fail{};
+    if (!path.empty()) return result::Fail{};
 
     auto lhsResult = eval(boe->getLhsExpr(), AccessPath{});
     if (!lhsResult) return result::Fail{};
@@ -166,7 +166,7 @@ auto ExprConstEvaluator::eval(BinaryOpExpr* boe, AccessPath path) -> result {
 }
 
 auto ExprConstEvaluator::eval(UnaryOpExpr* uoe, AccessPath path) -> result {
-    if (path.size() > 0) return result::Fail{};
+    if (!path.empty()) return result::Fail{};
 
     auto exprResult = eval(uoe, AccessPath{});
     if (!exprResult) return result::Fail{};
@@ -436,8 +436,8 @@ void ExprValueEvaluator::evalConditionAnd(BinaryOpExpr*   bop,
                                           ir::BasicBlock* trueBB,
                                           ir::BasicBlock* falseBB) {
     ASSERT_WITH(bop->getOperator() == BinaryOpExpr::Op::AND, "Must be LAnd");
-    ir::BasicBlock* nextBB =
-        ir::BasicBlock::Create(builder.getContext(), "land.next");
+    ir::BasicBlock* nextBB = ir::BasicBlock::Create(
+        builder.getContext(), "land.next", builder.GetInsertBlock()->parent());
     Expr* lhs = bop->getLhsExpr();
     Expr* rhs = bop->getRhsExpr();
     evalCondition(lhs, nextBB, falseBB);
@@ -449,8 +449,8 @@ void ExprValueEvaluator::evalConditionOr(BinaryOpExpr*   bop,
                                          ir::BasicBlock* trueBB,
                                          ir::BasicBlock* falseBB) {
     ASSERT_WITH(bop->getOperator() == BinaryOpExpr::Op::OR, "Must be LOr");
-    ir::BasicBlock* nextBB =
-        ir::BasicBlock::Create(builder.getContext(), "lor.next");
+    ir::BasicBlock* nextBB = ir::BasicBlock::Create(
+        builder.getContext(), "lor.next", builder.GetInsertBlock()->parent());
     Expr* lhs = bop->getLhsExpr();
     Expr* rhs = bop->getRhsExpr();
     evalCondition(lhs, trueBB, nextBB);

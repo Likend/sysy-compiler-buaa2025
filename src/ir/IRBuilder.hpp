@@ -12,6 +12,7 @@
 #include "ir/LLVMContext.hpp"
 #include "ir/Module.hpp"
 #include "ir/Type.hpp"
+#include "util/assert.hpp"
 #include "util/IntrusiveList.hpp"
 
 namespace ir {

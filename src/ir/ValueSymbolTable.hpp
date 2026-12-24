@@ -6,6 +6,7 @@
 #include <unordered_map>
 
 #include "util/IntrusiveList.hpp"
+
 namespace ir {
 class Value;
 class Function;

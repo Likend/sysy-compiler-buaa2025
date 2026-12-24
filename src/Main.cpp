@@ -61,7 +61,7 @@ std::optional<std::string> read_file() {
 }
 
 bool PrintErrorInfos() {
-    if (sysy::error_infos.size() == 0) return false;
+    if (sysy::error_infos.empty()) return false;
     std::cout << "Error count: " << sysy::error_infos.size() << std::endl;
     std::stable_sort(sysy::error_infos.begin(), sysy::error_infos.end(),
                      [](const sysy::ErrorInfo& a, const sysy::ErrorInfo& b) {
