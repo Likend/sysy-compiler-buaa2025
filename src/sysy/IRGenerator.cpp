@@ -32,7 +32,7 @@ class IRGenWorker {
 
    private:
     void visitCompUnit(CompUnit*);
-    void visitGlobalVarDecl(VarDecl*);
+    void visitGlobalVarDecl(VarDecl*, std::string demanglePrefix = "");
     void visitLocalVarDecl(VarDecl*);
     void visitFuncDecl(FuncDecl*);
     void visitBlock(Block*);
@@ -97,16 +97,18 @@ void IRGenWorker::visitCompUnit(CompUnit* cu) {
     }
 }
 
-void IRGenWorker::visitGlobalVarDecl(VarDecl* vd) {
-    ir::Type* allocTy = vd->getQualType()->toIr(builder);
-    auto*     allocAddr =
-        ir::GlobalVariable::Create(*module, allocTy,
-                                   /*isConstant=*/vd->isConst(),
-                                   /*linkage=*/ir::GlobalValue::ExternalLinkage,
-                                   /*initializer=*/nullptr,
-                                   /*name=*/std::string{vd->getName()});
+void IRGenWorker::visitGlobalVarDecl(VarDecl* vd, std::string demanglePrefix) {
+    ir::Type* allocTy   = vd->getQualType()->toIr(builder);
+    auto*     allocAddr = ir::GlobalVariable::Create(
+        *module, allocTy,
+        /*isConstant=*/vd->isConst(),
+        /*linkage=*/ir::GlobalValue::ExternalLinkage,
+        /*initializer=*/nullptr,
+        /*name=*/demanglePrefix + std::string{vd->getName()});
 
-    ASSERT(builder.GetInsertBlock() == nullptr);  // global scope
+    // `prevInsertPoint` is null if we are in global scope.
+    // Otherwise we are visiting a static variable.
+    ir::BasicBlock* prevInsertPoint = builder.GetInsertBlock();
     builder.SetInsertPoint(initGlobalBB);
 
     // Prepare initializer
@@ -118,7 +120,7 @@ void IRGenWorker::visitGlobalVarDecl(VarDecl* vd) {
     }
 
     allocAddr->setInitializer(initializer);
-    builder.SetInsertPoint(nullptr);
+    builder.SetInsertPoint(prevInsertPoint);
 
     declMap[vd] = allocAddr;
 }
@@ -374,7 +376,13 @@ void IRGenWorker::visitStmt(ReturnStmt* rs) {
 void IRGenWorker::visitStmt(DeclStmt* ds) {
     for (Decl* decl : *ds) {
         VarDecl* vd = NOT_NULL(dynamic_cast<VarDecl*>(decl));
-        visitLocalVarDecl(vd);
+        if (vd->isStatic())
+            visitGlobalVarDecl(
+                vd,
+                "static." +
+                    std::string{builder.GetInsertBlock()->parent()->getName()});
+        else
+            visitLocalVarDecl(vd);
     }
 }
 
