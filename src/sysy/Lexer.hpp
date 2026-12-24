@@ -28,7 +28,8 @@ class Lexer {
         using iterator_category = std::forward_iterator_tag;
         using value_type        = Token;
         using reference_type    = const value_type&;
-        // using difference_type = std::ptrdiff_t;
+        using difference_type   = std::ptrdiff_t;
+        using pointer_type      = const Token*;
 
        private:
         // Lexer* lexer;
@@ -55,7 +56,8 @@ class Lexer {
         TokenIterator& operator=(const TokenIterator&) = default;
         TokenIterator& operator=(TokenIterator&&)      = default;
 
-        [[nodiscard]] reference_type operator*() const noexcept { return tok; }
+        reference_type operator*() const noexcept { return tok; }
+        pointer_type   operator->() const noexcept { return &tok; }
 
         TokenIterator& operator++() noexcept {
             do {

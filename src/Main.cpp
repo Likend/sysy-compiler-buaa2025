@@ -232,6 +232,10 @@ bool runPipeline(std::string src) {
 
     auto it  = lexer.begin();
     auto cst = parse_grammer(it);
+    if (!cst || it != lexer.end()) {
+        std::cout << "Error at " << it->line << ':' << it->col << std::endl;
+        return false;
+    }
     print_ast(*cst);
 
     std::ofstream    astFile{"./ast.txt", std::ios_base::out};
