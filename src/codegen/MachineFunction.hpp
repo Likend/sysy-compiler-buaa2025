@@ -40,7 +40,7 @@ class MachineFunction : public IntrusiveList<MachineBasicBlock> {
 
     std::uint64_t CreateStackObject(std::size_t      size,
                                     const ir::Value* alloca = nullptr) {
-        ASSERT(size % 32 == 0);
+        size = (size + 31) & ~std::size_t{31};  // Align to 32 bit
         StackObject obj;
         obj.stackID  = lastStackID++;
         obj.spOffset = 0;
