@@ -80,6 +80,7 @@ std::string Token::evaluateStrLiteral() const {
                 default:
                     str.push_back(c);
             }
+            escape = false;
         }
     }
     return str;
