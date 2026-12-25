@@ -456,6 +456,11 @@ void IRGenWorker::visitStmt(SwitchStmt* ss) {
             prevTag        = tag;
         }
     }
+    // Tail of part 1 in the loop. The final branch basic block should jump to
+    // end.
+    builder.SetInsertPoint(prevBranchBB);
+    builder.CreateBr(endBB);
+
     // Tail of part 2 in the loop. We need to create basic block for the last
     // condition.
     builder.SetInsertPoint(prevCondBB);
