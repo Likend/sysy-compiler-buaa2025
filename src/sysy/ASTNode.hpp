@@ -72,6 +72,7 @@ class Decl : public AstNode {
     void setQualType(QualType type) { this->type = type; }
 };
 
+class StringLiteralExpr;
 class VarDecl final : public Decl {
    private:
     enum DeclFlags {
@@ -94,6 +95,8 @@ class VarDecl final : public Decl {
     bool isArray() const { return getQualType()->isArrayType(); }
     bool isPointer() const { return getQualType()->isPointerType(); }
     bool isInvalid() const { return flags[DECL_INVALID_FLAG]; }
+
+    StringLiteralExpr* castToStringLiteralExpr() const;
 
     // TODO: remove, use const flag in QualType
     void setConst() { flags[DECL_CONST_FLAG] = true; }
@@ -323,6 +326,10 @@ class StringLiteralExpr final : public Expr {
 
     Token              getValueToken() const { return getKeywordToken(); }
     const std::string& getValue() const { return value; }
+    ArrayType*         getType() const {
+        return dynamic_cast<ArrayType*>(Expr::getType());
+    }
+    std::size_t getSize() const { return getType()->getSize(); }
 };
 
 class DeclRefExpr final : public Expr {

@@ -737,6 +737,9 @@ VarDecl* CSTVisitWorker::tansformVarDecl(const CSTNode& def, bool isConst,
         for (const auto& init : initRange) {
             varDef->init_push_back(visitExpr(init));
         }
+        if (const Token* token = initValNode->get(Token::Type::STRCON)) {
+            varDef->init_push_back(ctx.Make<StringLiteralExpr>(*token));
+        }
     }
     RegistSymbol(ident, varDef);
     return varDef;

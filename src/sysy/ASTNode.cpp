@@ -39,6 +39,14 @@ std::optional<size_t> VarDecl::getArraySize() {
     return arrayType->getSize();
 }
 
+StringLiteralExpr* VarDecl::castToStringLiteralExpr() const {
+    if (isArray() && init_size() == 1) {
+        auto* stringLiteralExpr = dynamic_cast<StringLiteralExpr*>(inits()[0]);
+        return stringLiteralExpr;
+    }
+    return nullptr;
+}
+
 void VarDecl::setArray(Expr* arraySize) {
     NOT_NULL(arraySize);
 

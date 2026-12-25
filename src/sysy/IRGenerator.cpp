@@ -1,5 +1,6 @@
 #include "IRGenerator.hpp"
 
+#include <cstddef>
 #include <memory>
 #include <string>
 #include <vector>
@@ -48,6 +49,8 @@ class IRGenWorker {
     void visitStmt(ReturnStmt*);
     void visitStmt(DeclStmt*);
 
+    ir::ConstantString* PrepareGlobalStringInitializer(StringLiteralExpr*,
+                                                       ir::Type* allocTy);
     ir::Constant* PrepareGlobalArrayInitializer(VarDecl*, ir::Type* allocTy,
                                                 ir::GlobalVariable* allocAddr);
     ir::Constant* PrepareGlobalVarInitializer(VarDecl*, ir::Type* allocTy,
@@ -114,7 +117,9 @@ void IRGenWorker::visitGlobalVarDecl(VarDecl* vd, std::string demanglePrefix) {
 
     // Prepare initializer
     ir::Constant* initializer;
-    if (vd->isArray()) {
+    if (auto* strLiteralExpr = vd->castToStringLiteralExpr()) {
+        initializer = PrepareGlobalStringInitializer(strLiteralExpr, allocTy);
+    } else if (vd->isArray()) {
         initializer = PrepareGlobalArrayInitializer(vd, allocTy, allocAddr);
     } else {
         initializer = PrepareGlobalVarInitializer(vd, allocTy, allocAddr);
@@ -124,6 +129,14 @@ void IRGenWorker::visitGlobalVarDecl(VarDecl* vd, std::string demanglePrefix) {
     builder.SetInsertPoint(prevInsertPoint);
 
     declMap[vd] = allocAddr;
+}
+
+ir::ConstantString* IRGenWorker::PrepareGlobalStringInitializer(
+    StringLiteralExpr* strLiteralExpr, ir::Type* allocTy) {
+    std::size_t size = static_cast<ir::ArrayType*>(allocTy)->getNumElements();
+    std::string str  = strLiteralExpr->getValue();
+    str.resize(size, '\0');
+    return ir::ConstantString::getString(builder.getContext(), std::move(str));
 }
 
 ir::Constant* IRGenWorker::PrepareGlobalArrayInitializer(
@@ -182,7 +195,30 @@ void IRGenWorker::visitLocalVarDecl(VarDecl* vd) {
         allocTy, nullptr, "alloc."s.append(vd->getName()));
 
     // Init
-    if (vd->isArray()) {
+    if (auto* strLiteralExpr = vd->castToStringLiteralExpr()) {
+        auto* arrType = dynamic_cast<ArrayType*>(vd->getQualType().getType());
+        std::size_t size   = arrType->getSize();
+        ir::Type*   baseTy = arrType->getBaseType()->toIr(builder);
+
+        // Range:
+        // [i, ch] : enumerate(strLiteralExpr->getValue() | infinite_seq('\0'))
+        //          | head(size)
+        std::size_t i = 0;
+        for (char ch : strLiteralExpr->getValue()) {
+            if (i == size) break;
+            ir::Value* currInitAddr =
+                builder.CreateGEP(baseTy, allocAddr, {builder.getInt32(i)},
+                                  "ptr.str." + std::to_string(i));
+            builder.CreateStore(builder.getInt8(ch), currInitAddr);
+            i++;
+        }
+        for (; i < size; i++) {
+            ir::Value* currInitAddr =
+                builder.CreateGEP(baseTy, allocAddr, {builder.getInt32(i)},
+                                  "ptr.str." + std::to_string(i));
+            builder.CreateStore(builder.getInt8(0), currInitAddr);
+        }
+    } else if (vd->isArray()) {
         auto* arrType = dynamic_cast<ArrayType*>(vd->getQualType().getType());
         ir::Type* baseTy = arrType->getBaseType()->toIr(builder);
         for (std::size_t i = 0; i < vd->init_size(); i++) {
