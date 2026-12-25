@@ -169,14 +169,30 @@ void IRTranslator::translateAllocaInst(const ir::AllocaInst* i) {
 }
 
 void IRTranslator::translateLoadInst(const ir::LoadInst* i) {
+    ir::Type*               loadTy = i->getType();
+    const MachineInstrDesc* desc;
+    if (loadTy->isIntegerTy(32))
+        desc = &DESC_LW;
+    else if (loadTy->isIntegerTy(8))
+        desc = &DESC_LB;
+    else
+        UNREACHABLE();
     Register ptr = prepareReg(i->getPointerOperand());
-    currentBB->emplace_back(DESC_LW, CreateVReg(i), ptr, ImmediateOpKind{0});
+    currentBB->emplace_back(*desc, CreateVReg(i), ptr, ImmediateOpKind{0});
 }
 
 void IRTranslator::translateStoreInst(const ir::StoreInst* i) {
+    ir::Type*               storeTy = i->getValueOperandType();
+    const MachineInstrDesc* desc;
+    if (storeTy->isIntegerTy(32))
+        desc = &DESC_SW;
+    else if (storeTy->isIntegerTy(8))
+        desc = &DESC_SB;
+    else
+        UNREACHABLE();
     Register ptr = prepareReg(i->getPointerOperand());
     Register val = prepareReg(i->getValueOperand());
-    currentBB->emplace_back(DESC_SW, val, ptr, ImmediateOpKind{0});
+    currentBB->emplace_back(*desc, val, ptr, ImmediateOpKind{0});
 }
 
 void IRTranslator::translateGetElementPtrInst(const ir::GetElementPtrInst* i) {
