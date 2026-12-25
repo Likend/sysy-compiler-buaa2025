@@ -116,10 +116,17 @@ void FuncCallExpr::EndParams() {
 
     size_t index = 0;
     for (auto* param : paramsLs) {
-        // TODO 校验 const 限定
         Type* expectedType = functionType->getParamType(index).getType();
         Type* actualType   = param->getType();
-        if (expectedType != actualType) {
+
+        auto* expectedPointerType = dynamic_cast<PointerType*>(expectedType);
+        auto* actualPointerType   = dynamic_cast<PointerType*>(actualType);
+        if (expectedPointerType && actualPointerType &&
+            expectedPointerType->getPointeeType().getType() ==
+                actualPointerType->getPointeeType().getType()) {
+            // Relax const pointer type checking in function calls
+            // pass
+        } else if (expectedType != actualType) {
             std::stringstream ss;
             ss << "Argument " << index + 1 << " has type '" << actualType
                << "', but parameter has type '" << expectedType << "'";
