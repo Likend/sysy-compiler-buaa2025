@@ -37,6 +37,7 @@ class ASTPrinterWorker {
     void printBreakStmt(BreakStmt*);
     void printContinueStmt(ContinueStmt*);
     void printReturnStmt(ReturnStmt*);
+    void printPrintfStmt(PrintfStmt*);
     void printDeclStmt(DeclStmt*);
 
     void printExpr(Expr*);
@@ -50,14 +51,18 @@ class ASTPrinterWorker {
     void printUnaryOpExpr(UnaryOpExpr*);
 
    private:
+    void printIdent();
     void printASTNode(AstNode* node, const char* name, QualType type = {});
     void printEscapeString(std::string_view sv);
 };
 }  // namespace
 
+void ASTPrinterWorker::printIdent() {
+    for (std::size_t i = 0; i < level; i++) os << "  ";
+}
 void ASTPrinterWorker::printASTNode(AstNode* node, const char* name,
                                     QualType type) {
-    for (std::size_t i = 0; i < level; i++) os << "  ";
+    printIdent();
     os << name;
     if (!type.isNull()) os << ' ' << type;
     os << " [" << node->getKeywordToken().content << ']';
@@ -146,6 +151,8 @@ void ASTPrinterWorker::printStmt(Stmt* s) {
         printReturnStmt(rs);
     } else if (auto* ds = dynamic_cast<DeclStmt*>(s)) {
         printDeclStmt(ds);
+    } else if (auto* ps = dynamic_cast<PrintfStmt*>(s)) {
+        printPrintfStmt(ps);
     } else {
         UNREACHABLE();
     }
@@ -195,6 +202,7 @@ void ASTPrinterWorker::printSwitchStmt(SwitchStmt* ss) {
 
     level++;
     for (CaseBranch* branch : *ss) {
+        printIdent();
         os << "branck ";
         if (branch->getTag().isDefault()) {
             os << "default\n";
@@ -228,6 +236,17 @@ void ASTPrinterWorker::printReturnStmt(ReturnStmt* rs) {
         printExpr(expr);
     } else {
         os << " <null>\n";
+    }
+    level--;
+}
+void ASTPrinterWorker::printPrintfStmt(PrintfStmt* ps) {
+    printASTNode(ps, "PrintfStmt");
+    os << '\n';
+    level++;
+    for (auto [id, expr] : *ps) {
+        printIdent();
+        os << "Op " << static_cast<char>(id) << '\n';
+        printExpr(expr);
     }
     level--;
 }

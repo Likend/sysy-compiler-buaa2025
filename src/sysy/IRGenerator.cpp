@@ -48,6 +48,7 @@ class IRGenWorker {
     void visitStmt(ContinueStmt*);
     void visitStmt(ReturnStmt*);
     void visitStmt(DeclStmt*);
+    void visitStmt(PrintfStmt*);
 
     ir::ConstantString* PrepareGlobalStringInitializer(StringLiteralExpr*,
                                                        ir::Type* allocTy);
@@ -311,6 +312,8 @@ void IRGenWorker::visitStmt(Stmt* s) {
         visitStmt(rs);
     } else if (auto* ds = dynamic_cast<DeclStmt*>(s)) {
         visitStmt(ds);
+    } else if (auto* ps = dynamic_cast<PrintfStmt*>(s)) {
+        visitStmt(ps);
     } else {
         UNREACHABLE();
     }
@@ -505,6 +508,35 @@ void IRGenWorker::visitStmt(DeclStmt* ds) {
                     std::string{builder.GetInsertBlock()->parent()->getName()});
         else
             visitLocalVarDecl(vd);
+    }
+}
+
+void IRGenWorker::visitStmt(PrintfStmt* ps) {
+    auto getPutFuncName = [](PrintfStmt::Identifier id) {
+        using namespace std::string_view_literals;
+        switch (id) {
+            case PrintfStmt::D:
+                return "put_int"sv;
+            case PrintfStmt::S:
+                return "put_string"sv;
+            case PrintfStmt::C:
+                return "put_char"sv;
+        }
+        UNREACHABLE();
+    };
+
+    // Calculate param expression in advance.
+    std::vector<ir::Value*> params;
+    for (auto [_, param] : *ps) {
+        params.push_back(exprValueEvaluator.evalRValue(param).value);
+    }
+
+    for (std::size_t i = 0; i < ps->size(); i++) {
+        auto [id, _]          = ps->at(i);
+        ir::Value*    value   = params[i];
+        ir::Function* putFunc = module->getFunction(getPutFuncName(id));
+        builder.CreateCall(putFunc->getFunctionType(), putFunc, {value},
+                           "printf.call."s + std::to_string(i));
     }
 }
 

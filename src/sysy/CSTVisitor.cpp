@@ -132,10 +132,6 @@ class CSTVisitWorker {
 
     std::stack<Stmt*> breakableScope;
     std::stack<Stmt*> continuableScope;
-
-    FuncDecl* builtinPutStr;
-    FuncDecl* builtinPutChar;
-    FuncDecl* builtinPutInt;
 };
 }  // namespace
 
@@ -544,36 +540,39 @@ Stmt* CSTVisitWorker::visitPrintfStmt(const CSTNode& node) {
     Token printfToken = node[Token::Type::PRINTFTK];
     Token strcon      = node[Token::Type::STRCON];
 
-    auto* ret = ctx.Make<ExprStmt>(printfToken);
-
-    auto emitCall = [&](FuncDecl* fd, Expr* expr) {
-        auto* funcRef = ctx.Make<DeclRefExpr>(fd->getKeywordToken());
-        funcRef->LinkDecl(fd);
-        auto* funcPointer = ctx.Make<CastExpr>(
-            funcRef, PointerType::get(funcRef->getQualType()),
-            CastExpr::FunctionToPointerDecay);
-        auto* callExpr = ctx.Make<FuncCallExpr>(funcPointer);
-        if (auto* aTy = dynamic_cast<ArrayType*>(expr->getType())) {
-            expr = ctx.Make<CastExpr>(expr, aTy->decayToPointerType(),
-                                      CastExpr::ArrayToPointerDecay);
-        }
-        callExpr->params_push_back(expr);
-        callExpr->EndParams();
-        ret->push_back(callExpr);
-    };
+    auto* printfStmt = ctx.Make<PrintfStmt>(printfToken);
 
     std::string strLiteral = strcon.evaluateStrLiteral();
-    std::string buffer;
 
     auto expRange = node.equal_range(CSTNode::Type::EXP);
     auto expIt    = expRange.begin();
 
-    auto getExpr = [&]() -> Expr* {
-        if (expIt == expRange.end()) return nullptr;
-        return visitExpr(*(expIt++));
-    };
+    // States
+    std::string buffer;
+    bool        isMissingArgument = false;
 
-    bool isMissingArgument = false;
+    auto emitBuffer = [&]() {
+        if (!buffer.empty()) {
+            auto* str = ctx.Make<StringLiteralExpr>(strcon, std::move(buffer));
+            buffer.clear();  // buffer consumed
+            printfStmt->push_back(PrintfStmt::S, str);
+        }
+    };
+    auto emitParam = [&](char op) {
+        if (expIt == expRange.end()) {
+            isMissingArgument = true;
+            return;
+        }
+        if (op != 'd' && op != 'c' && op != 's') {
+            std::stringstream ss;
+            ss << "Invalid conversion specifier '" << op << '\'';
+            reportError(ErrorInfo::Type::PRINTF_INVALID_SPEDIFIER, strcon,
+                        ss.str());
+        }
+        auto  id   = static_cast<PrintfStmt::Identifier>(op);
+        Expr* expr = visitExpr(*(expIt++));
+        printfStmt->push_back(id, expr);
+    };
 
     auto strIt = strLiteral.begin();
     while (strIt != strLiteral.end()) {
@@ -583,11 +582,7 @@ Stmt* CSTVisitWorker::visitPrintfStmt(const CSTNode& node) {
             continue;
         }
         // c == '%'
-        if (!buffer.empty()) {
-            auto* str = ctx.Make<StringLiteralExpr>(strcon, std::move(buffer));
-            buffer.clear();  // buffer consumed
-            emitCall(builtinPutStr, str);
-        }
+        emitBuffer();
 
         if (strIt == strLiteral.end()) {
             reportError(ErrorInfo::Type::PRINTF_INCOMPLETE_SPECIFIER, strcon,
@@ -595,41 +590,15 @@ Stmt* CSTVisitWorker::visitPrintfStmt(const CSTNode& node) {
             goto end;
         }
 
-        char      op = *strIt++;
-        FuncDecl* func;
-        switch (op) {
-            case 'd':
-                func = builtinPutInt;
-                break;
-            case 'c':
-                func = builtinPutChar;
-                break;
-            case 's':
-                func = builtinPutStr;
-                break;
-            default:
-                std::stringstream ss;
-                ss << "Invalid conversion specifier '" << op << '\'';
-                reportError(ErrorInfo::Type::PRINTF_INVALID_SPEDIFIER, strcon,
-                            ss.str());
-                continue;
-        }
-        Expr* exp = getExpr();
-        if (exp == nullptr) {
-            isMissingArgument = true;
-        } else {
-            emitCall(func, exp);
-        }
+        char op = *strIt++;
+        emitParam(op);
     }
-    if (!buffer.empty()) {
-        auto* str = ctx.Make<StringLiteralExpr>(strcon, std::move(buffer));
-        buffer.clear();  // buffer consumed
-        emitCall(builtinPutStr, str);
-    }
+    emitBuffer();
 end:
     if (expIt != expRange.end()) {
         reportError(ErrorInfo::Type::PRINTF_EXTRA_ARGS, *expIt->firstToken(),
                     "Data argument not used by format string");
+        // visit remaining expressions for error discovery
         do {
             visitExpr(*expIt);
             ++expIt;
@@ -641,7 +610,7 @@ end:
                     "More '%' conversions than data arguments");
     }
 
-    return ret;
+    return printfStmt;
 }
 
 // 语句块 Block -> '{' { Decl | Stmt } '}'
@@ -867,17 +836,14 @@ void CSTVisitWorker::DefineBuiltinDecl(CompUnit* cu) {
     cu->push_back(BuildBuiltinFuncDecl("get_string", Type::getVoidType(),
                                        {charPointer, Type::getIntType()}));
     // void put_int(int a);
-    builtinPutInt = BuildBuiltinFuncDecl("put_int", Type::getVoidType(),
-                                         {Type::getIntType()});
-    cu->push_back(builtinPutInt);
+    cu->push_back(BuildBuiltinFuncDecl("put_int", Type::getVoidType(),
+                                       {Type::getIntType()}));
     // void put_char(char a);
-    builtinPutChar = BuildBuiltinFuncDecl("put_char", Type::getVoidType(),
-                                          {Type::getCharType()});
-    cu->push_back(builtinPutChar);
+    cu->push_back(BuildBuiltinFuncDecl("put_char", Type::getVoidType(),
+                                       {Type::getCharType()}));
     // void put_string(char *str);
-    builtinPutStr =
-        BuildBuiltinFuncDecl("put_string", Type::getVoidType(), {charPointer});
-    cu->push_back(builtinPutStr);
+    cu->push_back(
+        BuildBuiltinFuncDecl("put_string", Type::getVoidType(), {charPointer}));
 }
 
 FuncDecl* CSTVisitWorker::BuildBuiltinFuncDecl(

@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <optional>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "sysy/Token.hpp"
@@ -298,6 +299,45 @@ class ReturnStmt final : public Stmt {
         : Stmt(returnToken), retExpr(retExpr) {}
 
     Expr* getReturnExpr() const { return retExpr; }
+};
+
+class PrintfStmt final : public Stmt {
+   public:
+    enum Identifier : std::int8_t {
+        D = 'd',
+        S = 's',
+        C = 'c',
+    };
+    using value_type = std::pair<Identifier, Expr*>;
+
+   private:
+    std::vector<value_type> params;
+
+   public:
+    using iterator       = decltype(params)::iterator;
+    using const_iterator = decltype(params)::const_iterator;
+
+    PrintfStmt(Token printfToken, std::vector<value_type> params = {})
+        : Stmt(printfToken), params(std::move(params)) {}
+    // clang-format off
+    iterator       begin()        { return params.begin(); }
+    const_iterator begin()  const { return params.begin(); }
+    const_iterator cbegin() const { return params.cbegin(); }
+    iterator       end()          { return params.end(); }
+    const_iterator end()    const { return params.end(); }
+    const_iterator cend()   const { return params.cend(); }
+    bool           empty()  const { return params.empty(); }
+    std::size_t    size()   const { return params.size(); }
+    // clang-format on
+
+    void push_back(value_type paramPair) { params.push_back(paramPair); }
+    void push_back(Identifier type, Expr* param) {
+        // ASSERT(type == D || type == S || type == C);
+        params.push_back(std::make_pair(type, param));
+    }
+
+    value_type&       at(std::size_t index) { return params.at(index); }
+    const value_type& at(std::size_t index) const { return params.at(index); }
 };
 
 class DeclStmt final : public Stmt, public std::vector<Decl*> {
