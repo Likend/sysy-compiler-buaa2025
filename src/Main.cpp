@@ -195,6 +195,12 @@ void print_ast(const sysy::CSTNode& ast) {
                 if (Stmt* stmt = ifStmt->getElseStmt()) {
                     visitStmt(stmt, table);
                 }
+            } else if (auto* printfStmt = dynamic_cast<SwitchStmt*>(stmt)) {
+                for (CaseBranch* branch : *printfStmt) {
+                    for (Stmt* stmt : *branch) {
+                        visitStmt(stmt, table);
+                    }
+                }
             }
         }
 
@@ -249,7 +255,7 @@ bool runPipeline(std::string src) {
     astPrinter(compUnit);
 
     bool hasError = PrintErrorInfos();
-    if (hasError) return false;
+    if (hasError) return true;
 
     ir::LLVMContext   llvmContext;
     sysy::IRGenerator irGenerator{llvmContext};
