@@ -168,7 +168,7 @@ auto ExprConstEvaluator::eval(BinaryOpExpr* boe, AccessPath path) -> result {
 auto ExprConstEvaluator::eval(UnaryOpExpr* uoe, AccessPath path) -> result {
     if (!path.empty()) return result::Fail{};
 
-    auto exprResult = eval(uoe, AccessPath{});
+    auto exprResult = eval(uoe->getExpr(), AccessPath{});
     if (!exprResult) return result::Fail{};
 
     auto e = exprResult.get<result::Success>().Val;
