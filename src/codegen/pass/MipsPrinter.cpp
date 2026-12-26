@@ -174,29 +174,40 @@ void printEscapedString(std::string_view str, std::ostream& os) {
     }
 }
 
+static const char* integerTypeMarker(ir::IntegerType* ty) {
+    if (ty->getBitWidth() == 8) return ".byte";
+    if (ty->getBitWidth() == 32) return ".word";
+    UNREACHABLE();
+}
+
 void MipsPrinterPass::printGlobalVariable(ir::GlobalVariable& gv) {
     os << gv.getName() << ":\n";
     std::string_view indend = "    ";
     os << indend;
-    ir::Constant* initializer = gv.getInitializer();
-    ASSERT(initializer);
+    ir::Constant* initializer = NOT_NULL(gv.getInitializer());
     if (auto* ci = dynamic_cast<ir::ConstantInt*>(initializer)) {
-        os << ".word " << ci->getValue();
+        os << integerTypeMarker(ci->getIntegerType()) << ' ' << ci->getValue();
     } else if (auto* cs = dynamic_cast<ir::ConstantString*>(initializer)) {
         os << ".ascii \"";
         printEscapedString(cs->getAsString(), os);
         os << '"';
     } else if (auto* ca = dynamic_cast<ir::ConstantArray*>(initializer)) {
+        ASSERT(ca->getType()->getElementType()->isIntegerTy());
+        auto* integerTy =
+            static_cast<ir::IntegerType*>(ca->getType()->getElementType());
         for (auto& op : ca->operands()) {
-            os << ".word ";
-            auto* i = dynamic_cast<ir::ConstantInt*>(op.get());
-            ASSERT(i);
+            os << integerTypeMarker(integerTy) << ' ';
+            auto* i = NOT_NULL(dynamic_cast<ir::ConstantInt*>(op.get()));
             os << i->getValue() << '\n' << indend;
         }
     } else if (dynamic_cast<ir::ConstantAggregateZero*>(initializer)) {
         ASSERT(gv.getValueType()->isArrayTy());
-        auto* ty = static_cast<ir::ArrayType*>(gv.getValueType());
-        os << ".word 0:" << ty->getNumElements();
+        auto* arrayTy = static_cast<ir::ArrayType*>(gv.getValueType());
+        ASSERT(arrayTy->getElementType()->isIntegerTy());
+        auto* integetTy =
+            static_cast<ir::IntegerType*>(arrayTy->getElementType());
+        os << integerTypeMarker(integetTy)
+           << " 0:" << arrayTy->getNumElements();
     }
     os << '\n';
 }
