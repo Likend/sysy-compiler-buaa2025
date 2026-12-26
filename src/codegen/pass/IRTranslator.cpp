@@ -174,7 +174,7 @@ void IRTranslator::translateLoadInst(const ir::LoadInst* i) {
     if (loadTy->isIntegerTy(32))
         desc = &DESC_LW;
     else if (loadTy->isIntegerTy(8))
-        desc = &DESC_LB;
+        desc = &DESC_LBU;
     else
         UNREACHABLE();
     Register ptr = prepareReg(i->getPointerOperand());

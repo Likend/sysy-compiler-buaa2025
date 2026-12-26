@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "ir/BasicBlock.hpp"
+#include "ir/Type.hpp"
 #include "ir/Value.hpp"
 #include "sysy/ASTNode.hpp"
 #include "sysy/Type.hpp"
@@ -239,7 +240,7 @@ auto ExprValueEvaluator::evalRValue(CastExpr* ce) -> result {
             return evalRValue(ce->getBaseExpr());
         case CastExpr::IntegralCast: {
             ir::Value* v = evalRValue(ce->getBaseExpr()).value;
-            v = builder.CreateSExtOrTrunc(v, ce->getDestType()->toIr(builder),
+            v = builder.CreateZExtOrTrunc(v, ce->getDestType()->toIr(builder),
                                           "cast");
             return {v};
         }
@@ -360,16 +361,19 @@ auto ExprValueEvaluator::evalRValue(UnaryOpExpr* uoe) -> result {
     NOT_NULL(uoe);
     Expr*      e = uoe->getExpr();
     ir::Value* v = evalRValue(e).value;
+    ASSERT(v->getType()->isIntegerTy());
+    auto* integerTy = static_cast<ir::IntegerType*>(v->getType());
+    auto* constZero = ir::ConstantInt::get(integerTy, 0);
 
     switch (uoe->getOperator()) {
         case UnaryOpExpr::Op::PLUS:
             break;
         case UnaryOpExpr::Op::MINU:
             // v = 0 - v;
-            v = builder.CreateNSWSub(builder.getInt32(0), v, "minu");
+            v = builder.CreateNSWSub(constZero, v, "minu");
             break;
         case UnaryOpExpr::Op::NOT:
-            v = builder.CreateICmpEQ(builder.getInt32(0), v, "not");
+            v = builder.CreateICmpEQ(constZero, v, "not");
             v = builder.CreateZExt(v, builder.getInt32Ty(), "ext");
             break;
     }

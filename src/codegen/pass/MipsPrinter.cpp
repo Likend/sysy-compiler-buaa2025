@@ -260,7 +260,7 @@ void MipsPrinterPass::printInstruction(MachineInstr& instr) {
 
         HANDLE_DESC_PRINT(LW, lw, StoreLoadWord);
         HANDLE_DESC_PRINT(SW, sw, StoreLoadWord);
-        HANDLE_DESC_PRINT(LB, lb, StoreLoadWord);
+        HANDLE_DESC_PRINT(LBU, lbu, StoreLoadWord);
         HANDLE_DESC_PRINT(SB, sb, StoreLoadWord);
 
         HANDLE_DESC_PRINT(AND, and, Printer);
