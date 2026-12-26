@@ -312,13 +312,14 @@ class PrintfStmt final : public Stmt {
 
    private:
     std::vector<value_type> params;
+    Token                   strconToken;
 
    public:
     using iterator       = decltype(params)::iterator;
     using const_iterator = decltype(params)::const_iterator;
 
-    PrintfStmt(Token printfToken, std::vector<value_type> params = {})
-        : Stmt(printfToken), params(std::move(params)) {}
+    PrintfStmt(Token printfToken, Token strconToken)
+        : Stmt(printfToken), strconToken(strconToken) {}
     // clang-format off
     iterator       begin()        { return params.begin(); }
     const_iterator begin()  const { return params.begin(); }
@@ -330,11 +331,7 @@ class PrintfStmt final : public Stmt {
     std::size_t    size()   const { return params.size(); }
     // clang-format on
 
-    void push_back(value_type paramPair) { params.push_back(paramPair); }
-    void push_back(Identifier type, Expr* param) {
-        // ASSERT(type == D || type == S || type == C);
-        params.push_back(std::make_pair(type, param));
-    }
+    void push_back(Identifier type, Expr* param);
 
     value_type&       at(std::size_t index) { return params.at(index); }
     const value_type& at(std::size_t index) const { return params.at(index); }

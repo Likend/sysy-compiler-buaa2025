@@ -538,11 +538,11 @@ Stmt* CSTVisitWorker::visitContinueStmt(const CSTNode& node) {
 // 'printf''('StringConst {','Expr}')'';'
 Stmt* CSTVisitWorker::visitPrintfStmt(const CSTNode& node) {
     Token printfToken = node[Token::Type::PRINTFTK];
-    Token strcon      = node[Token::Type::STRCON];
+    Token strconToken = node[Token::Type::STRCON];
 
-    auto* printfStmt = ctx.Make<PrintfStmt>(printfToken);
+    auto* printfStmt = ctx.Make<PrintfStmt>(printfToken, strconToken);
 
-    std::string strLiteral = strcon.evaluateStrLiteral();
+    std::string strLiteral = strconToken.evaluateStrLiteral();
 
     auto expRange = node.equal_range(CSTNode::Type::EXP);
     auto expIt    = expRange.begin();
@@ -552,22 +552,19 @@ Stmt* CSTVisitWorker::visitPrintfStmt(const CSTNode& node) {
     bool        isMissingArgument = false;
 
     auto emitBuffer = [&]() {
-        if (!buffer.empty()) {
-            auto* str = ctx.Make<StringLiteralExpr>(strcon, std::move(buffer));
-            buffer.clear();  // buffer consumed
-            printfStmt->push_back(PrintfStmt::S, str);
-        }
+        if (buffer.empty()) return;
+        Expr* strExpr =
+            ctx.Make<StringLiteralExpr>(strconToken, std::move(buffer));
+        buffer.clear();  // buffer consumed
+        strExpr =
+            ctx.Make<CastExpr>(strExpr, PointerType::get(Type::getCharType()),
+                               CastExpr::ArrayToPointerDecay);
+        printfStmt->push_back(PrintfStmt::S, strExpr);
     };
     auto emitParam = [&](char op) {
         if (expIt == expRange.end()) {
             isMissingArgument = true;
             return;
-        }
-        if (op != 'd' && op != 'c' && op != 's') {
-            std::stringstream ss;
-            ss << "Invalid conversion specifier '" << op << '\'';
-            reportError(ErrorInfo::Type::PRINTF_INVALID_SPEDIFIER, strcon,
-                        ss.str());
         }
         auto  id   = static_cast<PrintfStmt::Identifier>(op);
         Expr* expr = visitExpr(*(expIt++));
@@ -585,8 +582,8 @@ Stmt* CSTVisitWorker::visitPrintfStmt(const CSTNode& node) {
         emitBuffer();
 
         if (strIt == strLiteral.end()) {
-            reportError(ErrorInfo::Type::PRINTF_INCOMPLETE_SPECIFIER, strcon,
-                        "Incomplete format specifier");
+            reportError(ErrorInfo::Type::PRINTF_INCOMPLETE_SPECIFIER,
+                        strconToken, "Incomplete format specifier");
             goto end;
         }
 

@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <optional>
 #include <sstream>
+#include <unordered_set>
 
 #include "sysy/Error.hpp"
 #include "sysy/ExprEvaluator.hpp"
@@ -242,4 +243,40 @@ bool SwitchStmt::BranchEqual::operator()(CaseBranch* b1, CaseBranch* b2) const {
                tag2.getCaseNumber()->getValue();
     }
     return false;
+}
+
+void PrintfStmt::push_back(Identifier type, Expr* param) {
+    // Type checking
+    auto getExpectedType = [&]() -> std::unordered_set<Type*> {
+        switch (type) {
+            case D:
+                return {Type::getIntType()};
+            case S: {
+                QualType baseType = Type::getCharType();
+                return {PointerType::get(baseType),
+                        PointerType::get(baseType.withConst())};
+            }
+            case C:
+                return {Type::getCharType()};
+            default:
+                return {};
+        }
+    };
+    auto expectedTypes = getExpectedType();
+    if (expectedTypes.empty()) {
+        std::stringstream ss;
+        ss << "Invalid conversion specifier '" << static_cast<char>(type)
+           << '\'';
+        reportError(ErrorInfo::Type::PRINTF_INVALID_SPEDIFIER, strconToken,
+                    ss.str());
+    } else if (expectedTypes.count(param->getType()) == 0) {
+        std::stringstream ss;
+        ss << "Param type " << param->getType()
+           << " is incompatible to modifier %" << static_cast<char>(type)
+           << '.';
+        reportError(ErrorInfo::Type::TYPECHECK_ARGS_INCOMPATIBLE,
+                    param->getKeywordToken(), ss.str());
+    } else {
+        params.push_back(std::make_pair(type, param));
+    }
 }
