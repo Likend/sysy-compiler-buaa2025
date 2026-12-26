@@ -9,10 +9,14 @@
 #include "ir/GlobalValue.hpp"
 #include "ir/Instructions.hpp"
 #include "ir/Type.hpp"
+#include "util/assert.hpp"
 
 using namespace ir;
 using namespace opt;
 
+using std::int32_t;
+
+namespace {
 struct Lattice {
     enum Type { Top, Bottom, Constant };
     Type    type     = Top;
@@ -28,8 +32,15 @@ struct LatticeAnalysis : std::unordered_map<Instruction*, Lattice> {
         return {Lattice::Bottom};  // 默认非常量（如函数参数、内存加载）
     }
 };
+}  // namespace
 
-Lattice evaluate(Instruction* inst, LatticeAnalysis& lattices) {
+static int32_t trunc(IntegerType* ty, int32_t value) {
+    if (ty->getBitWidth() == 32) return value;
+    if (ty->getBitWidth() == 8) return value & 255;
+    UNREACHABLE();
+}
+
+static Lattice evaluate(Instruction* inst, LatticeAnalysis& lattices) {
     if (auto* i = dynamic_cast<BinaryOperator*>(inst)) {
         Lattice lhs = lattices.get(i->getLHS());
         Lattice rhs = lattices.get(i->getRHS());
@@ -55,28 +66,32 @@ Lattice evaluate(Instruction* inst, LatticeAnalysis& lattices) {
         if (lhs.type == Lattice::Top || rhs.type == Lattice::Top)
             return {Lattice::Top};
 
+        if (!inst->getType()->isIntegerTy()) return {Lattice::Bottom};
+
+        auto* ty = static_cast<IntegerType*>(inst->getType());
+
         // 两个都是 Constant，进行常量折叠
         int32_t l = lhs.constant;
         int32_t r = rhs.constant;
         switch (i->getBinaryOps()) {
             case BinaryOperator::Add:
-                return {Lattice::Constant, l + r};
+                return {Lattice::Constant, trunc(ty, l + r)};
             case BinaryOperator::Sub:
-                return {Lattice::Constant, l - r};
+                return {Lattice::Constant, trunc(ty, l - r)};
             case BinaryOperator::Xor:
-                return {Lattice::Constant, l ^ r};
+                return {Lattice::Constant, trunc(ty, l ^ r)};
             case BinaryOperator::Mul:
-                return {Lattice::Constant, l * r};
+                return {Lattice::Constant, trunc(ty, l * r)};
             case BinaryOperator::SDiv:
                 return (r == 0 ||
                         (l == std::numeric_limits<int32_t>::min() && r == -1))
                            ? Lattice{Lattice::Bottom}
-                           : Lattice{Lattice::Constant, l / r};
+                           : Lattice{Lattice::Constant, trunc(ty, l / r)};
             case BinaryOperator::SRem:
                 return (r == 0 ||
                         (l == std::numeric_limits<int32_t>::min() && r == -1))
                            ? Lattice{Lattice::Bottom}
-                           : Lattice{Lattice::Constant, l % r};
+                           : Lattice{Lattice::Constant, trunc(ty, l % r)};
                 DEFAULT_UNREACHABLE();
         }
     }
@@ -114,17 +129,15 @@ Lattice evaluate(Instruction* inst, LatticeAnalysis& lattices) {
         Lattice src = lattices.get(i->getSrc());
 
         if (src.type != Lattice::Constant) return src;
+        if (!i->getDestTy()->isIntegerTy()) return {Lattice::Bottom};
+        auto* destTy = static_cast<IntegerType*>(i->getDestTy());
 
         switch (i->getOpcode()) {
             case CastInst::SExt:  // 目前没有 SExt
             case CastInst::ZExt:
                 return src;
-            case CastInst::Trunc: {
-                ASSERT(i->getDestTy()->isIntegerTy());
-                auto* destTy = static_cast<IntegerType*>(i->getDestTy());
-                src.constant &= (1 << destTy->getBitWidth()) - 1;
-                return src;
-            }
+            case CastInst::Trunc:
+                return {Lattice::Constant, trunc(destTy, src.constant)};
         }
     }
 
@@ -193,7 +206,7 @@ Lattice evaluate(Instruction* inst, LatticeAnalysis& lattices) {
     return {Lattice::Bottom};
 }
 
-bool rewriteInstruction(Instruction* inst, LatticeAnalysis& lattices) {
+static bool rewriteInstruction(Instruction* inst, LatticeAnalysis& lattices) {
     BasicBlock* bb = inst->parent();
 
     const Lattice& lattice = lattices[inst];
@@ -242,7 +255,7 @@ bool ConstantPropagationPass::runOnFunction(Function& f) {
         workList.pop();
 
         const Lattice& oldLattice = lattices[inst];
-        const Lattice& newLattice = evaluate(inst, lattices);
+        Lattice        newLattice = evaluate(inst, lattices);
 
         // 如果 Lattice 状态发生了升级 (None -> Constant -> Bottom)
         if (oldLattice.type != newLattice.type) {
