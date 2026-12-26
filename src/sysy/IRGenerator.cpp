@@ -170,7 +170,9 @@ ir::Constant* IRGenWorker::PrepareGlobalArrayInitializer(
 
 ir::Constant* IRGenWorker::PrepareGlobalVarInitializer(
     VarDecl* vd, ir::Type* allocTy, ir::GlobalVariable* allocAddr) {
-    auto* constZero = ir::ConstantInt::get(builder.getInt32Ty(), 0);
+    ASSERT(allocTy->isIntegerTy());
+    auto* integerType = static_cast<ir::IntegerType*>(allocTy);
+    auto* constZero   = ir::ConstantInt::get(integerType, 0);
 
     if (vd->init_empty()) return constZero;
 
