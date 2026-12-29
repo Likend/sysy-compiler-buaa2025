@@ -22,6 +22,7 @@ using namespace ir;
 
 using std::size_t;
 
+namespace {
 struct CallSite {
     Function* caller;
     Function* callee;
@@ -30,23 +31,23 @@ struct CallSite {
     CallSite(Function* caller, Function* callee, CallInst* ci)
         : caller(caller), callee(callee), ci(ci) {}
 };
+}  // namespace
 
-namespace std {
 template <>
-struct hash<CallSite> {
+struct std::hash<CallSite> {
     size_t operator()(const CallSite& cs) const noexcept {
         return std::hash<CallInst*>{}(cs.ci);
     }
 };
 
 template <>
-struct equal_to<CallSite> {
+struct std::equal_to<CallSite> {
     bool operator()(const CallSite& a, const CallSite& b) const noexcept {
         return a.ci == b.ci;
     }
 };
-}  // namespace std
 
+namespace {
 struct CallAnalysis {
     std::unordered_set<CallSite> callsites;
 
@@ -59,8 +60,9 @@ struct CallAnalysis {
         callsites.erase(CallSite{caller, callee, ci});
     }
 };
+}  // namespace
 
-CallAnalysis ComputeCallAnalysis(Module& m) {
+static CallAnalysis ComputeCallAnalysis(Module& m) {
     CallAnalysis analysis;
     for (Function& f : m) {
         for (BasicBlock& bb : f) {
@@ -78,7 +80,7 @@ CallAnalysis ComputeCallAnalysis(Module& m) {
     return analysis;
 }
 
-int getInstructionWeight(Instruction* inst) {
+static int getInstructionWeight(Instruction* inst) {
     if (dynamic_cast<LoadInst*>(inst) || dynamic_cast<StoreInst*>(inst))
         return 3;
     else if (dynamic_cast<BranchInst*>(inst))
@@ -89,7 +91,7 @@ int getInstructionWeight(Instruction* inst) {
         return 1;
 }
 
-int InlineBenefit(CallSite* cs, const CallAnalysis& ca) {
+static int InlineBenefit(CallSite* cs, const CallAnalysis& ca) {
     int bonus = 0;
 
     // 扫描指令计分
@@ -122,7 +124,7 @@ int InlineBenefit(CallSite* cs, const CallAnalysis& ca) {
     return bonus;
 }
 
-void InlineOnce(Function* caller, Function* callee, CallInst* ci) {
+static void InlineOnce(Function* caller, Function* callee, CallInst* ci) {
     BasicBlock* bb = ci->parent();
     BasicBlock* splitBB =
         &*caller->emplace(++IntrusiveIterator{bb}, bb->getContext(),
@@ -210,7 +212,7 @@ void InlineOnce(Function* caller, Function* callee, CallInst* ci) {
 
 // TODO remove this
 // count ReturnInst in function
-size_t countReturnInst(Function& f) {
+static size_t countReturnInst(Function& f) {
     size_t count = 0;
     for (BasicBlock& bb : f) {
         Instruction& back = bb.back();
@@ -219,7 +221,7 @@ size_t countReturnInst(Function& f) {
     return count;
 }
 
-bool CandidateInlinableSuggestion(Function* caller, Function* callee) {
+static bool CandidateInlinableSuggestion(Function* caller, Function* callee) {
     // 只有声明没有定义的外部函数
     if (callee->empty()) return false;
 

@@ -3,7 +3,7 @@
 #include <iterator>
 
 #include "ir/Instructions.hpp"
-#include "ir/LLVMContext.hpp"
+#include "ir/Type.hpp"
 #include "ir/User.hpp"
 #include "ir/Value.hpp"
 #include "ir/ValueSymbolTable.hpp"
@@ -13,6 +13,8 @@
 
 namespace ir {
 class Function;
+class Module;
+class LLVMContext;
 
 class BasicBlock final : public Value,
                          public ValueNode<BasicBlock, Function>,

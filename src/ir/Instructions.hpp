@@ -8,7 +8,6 @@
 #include <utility>
 #include <vector>
 
-#include "ir/LLVMContext.hpp"
 #include "ir/Type.hpp"
 #include "ir/User.hpp"
 #include "ir/ValueSymbolTable.hpp"
@@ -17,6 +16,7 @@
 
 namespace ir {
 class BasicBlock;
+class LLVMContext;
 
 class Instruction : public User, public ValueNode<Instruction, BasicBlock> {
    protected:

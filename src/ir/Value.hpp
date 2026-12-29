@@ -4,7 +4,6 @@
 #include <iterator>
 #include <string>
 
-#include "ir/LLVMContext.hpp"
 #include "ir/Use.hpp"
 #include "util/assert.hpp"
 #include "util/iterator_range.hpp"
@@ -13,6 +12,7 @@
 namespace ir {
 class User;
 class Type;
+class LLVMContext;
 
 class Value {
    protected:

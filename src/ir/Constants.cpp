@@ -3,6 +3,7 @@
 #include <memory>
 #include <tuple>
 
+#include "ir/LLVMContext.hpp"
 #include "ir/LLVMContextImpl.hpp"
 #include "ir/Type.hpp"
 

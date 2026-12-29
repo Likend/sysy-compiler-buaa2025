@@ -1,6 +1,5 @@
 #pragma once
 
-#include "ir/Function.hpp"
 #include "ir/Pass.hpp"
 
 namespace opt {

@@ -2,7 +2,6 @@
 
 #include "ir/BasicBlock.hpp"
 #include "ir/GlobalValue.hpp"
-#include "ir/LLVMContext.hpp"
 #include "ir/Type.hpp"
 #include "ir/Value.hpp"
 #include "ir/ValueSymbolTable.hpp"
@@ -10,6 +9,9 @@
 #include "util/iterator_range.hpp"
 
 namespace ir {
+class Module;
+class LLVMContext;
+
 class Argument final : public Value, public ValueNode<Argument, Function> {
     std::size_t argNo;
 

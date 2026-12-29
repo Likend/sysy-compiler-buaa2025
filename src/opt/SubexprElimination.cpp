@@ -14,11 +14,12 @@ using namespace ir;
 using std::size_t;
 
 // 带有副作用的指令
-bool hasSideEffect(Instruction* inst) {
+static bool hasSideEffect(Instruction* inst) {
     return dynamic_cast<CallInst*>(inst) || dynamic_cast<StoreInst*>(inst) ||
            dynamic_cast<LoadInst*>(inst);
 }
 
+namespace {
 struct InstructionHasher {
     size_t operator()(const Instruction* inst) const {
         std::hash<const void*> hasher;
@@ -145,6 +146,7 @@ struct InstructionEqual {
         return lhs == rhs;
     }
 };
+}  // namespace
 
 bool SubexprEliminationPass::runOnFunction(Function& f) {
     bool changed = false;

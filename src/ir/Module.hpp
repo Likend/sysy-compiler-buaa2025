@@ -10,6 +10,7 @@
 
 namespace ir {
 class LLVMContext;
+
 class Module : public IntrusiveList<Function> {
    private:
     LLVMContext&     context;

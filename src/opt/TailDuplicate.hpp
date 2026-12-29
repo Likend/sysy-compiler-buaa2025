@@ -1,7 +1,7 @@
 #pragma once
 
-#include "ir/Function.hpp"
 #include "ir/Pass.hpp"
+
 namespace opt {
 class TailDuplicatePass final : public ir::FunctionPass {
    public:

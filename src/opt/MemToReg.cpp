@@ -124,7 +124,7 @@ bool MemToRegPass::replaceOnceStore(Function& f) {
             loadInstReplacement = storeInst->getValueOperand();
             storeInst->dropAllReferences();
             storeInst->parent()->erase(storeInst);
-        } else if (stores.size() == 0) {
+        } else if (stores.empty()) {
             loadInstReplacement = PoisonValue::get(alloca->getAllocatedType());
         }
         if (loadInstReplacement) {

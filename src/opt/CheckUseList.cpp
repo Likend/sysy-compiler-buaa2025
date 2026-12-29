@@ -9,7 +9,7 @@
 using namespace ir;
 using namespace opt;
 
-void verifyValueUsers(Value* value, const std::unordered_set<Value*>& values) {
+static void verifyValueUsers(Value* value, const std::unordered_set<Value*>& values) {
     for (auto& user : value->users()) {
         if (values.count(&user) == 0) {
             std::cerr << "Value " << value->getName() << " " << value->getType()

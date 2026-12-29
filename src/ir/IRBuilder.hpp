@@ -9,13 +9,13 @@
 #include "ir/Function.hpp"
 #include "ir/GlobalValue.hpp"
 #include "ir/Instructions.hpp"
-#include "ir/LLVMContext.hpp"
 #include "ir/Module.hpp"
 #include "ir/Type.hpp"
 #include "util/assert.hpp"
 #include "util/IntrusiveList.hpp"
 
 namespace ir {
+class LLVMContext;
 
 class IRBuilder {
     BasicBlock*  bb = nullptr;

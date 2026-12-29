@@ -1,8 +1,7 @@
 #pragma once
 
-#include "ir/Function.hpp"
-#include "ir/Module.hpp"
 #include "ir/Pass.hpp"
+
 namespace opt {
 class CheckUseListPass final : public ir::Pass {
    public:

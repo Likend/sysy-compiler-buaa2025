@@ -12,7 +12,7 @@
 using namespace opt;
 using namespace ir;
 
-void copyBlockInto(BasicBlock& dest, BasicBlock& src,
+static void copyBlockInto(BasicBlock& dest, BasicBlock& src,
                    std::unordered_map<Value*, Value*>& vmap) {
     Instruction& it = dest.back();
 
@@ -33,7 +33,7 @@ void copyBlockInto(BasicBlock& dest, BasicBlock& src,
     dest.erase(it);
 }
 
-bool hasCrossBlockUser(Instruction& inst, BasicBlock& succ) {
+static bool hasCrossBlockUser(Instruction& inst, BasicBlock& succ) {
     for (ir::User& user : inst.users()) {
         auto* userInst = dynamic_cast<Instruction*>(&user);
         if (!userInst) continue;
@@ -47,7 +47,7 @@ bool hasCrossBlockUser(Instruction& inst, BasicBlock& succ) {
     return false;
 }
 
-bool duplicateOnce(BasicBlock& bb, std::unordered_set<BasicBlock*>& set,
+static bool duplicateOnce(BasicBlock& bb, std::unordered_set<BasicBlock*>& set,
                    std::unordered_map<Value*, Value*>& vmap) {
     if (bb.succ_size() == 1) {
         // last is br

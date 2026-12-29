@@ -1,4 +1,5 @@
 #pragma once
+
 #include "ir/Type.hpp"
 #include "util/assert.hpp"
 

@@ -3,7 +3,6 @@
 #include <vector>
 
 #include "ir/BasicBlock.hpp"
-#include "ir/Function.hpp"
 #include "ir/Instructions.hpp"
 #include "ir/Pass.hpp"
 

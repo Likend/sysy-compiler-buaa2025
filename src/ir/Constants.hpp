@@ -2,11 +2,13 @@
 
 #include <cstdint>
 
-#include "ir/LLVMContext.hpp"
 #include "ir/Type.hpp"
 #include "ir/User.hpp"
 #include "ir/Value.hpp"
+
 namespace ir {
+class LLVMContext;
+
 class Constant : public User {
    protected:
     Constant(Type* ty, std::size_t numOperands) : User(ty, numOperands) {}
@@ -29,17 +31,18 @@ class ConstantData : public Constant {
 class ConstantInt final : public ConstantData {
     friend class Constant;
 
-    int32_t val;
+    std::int32_t val;
 
-    ConstantInt(IntegerType* ty, int32_t val) : ConstantData(ty), val(val) {}
+    ConstantInt(IntegerType* ty, std::int32_t val)
+        : ConstantData(ty), val(val) {}
 
    public:
     ConstantInt(const ConstantInt&) = delete;
 
-    static ConstantInt* get(IntegerType* ty, int32_t v);
+    static ConstantInt* get(IntegerType* ty, std::int32_t v);
 
-    int32_t  getValue() const { return val; }
-    unsigned getBitWidth() const { return getIntegerType()->getBitWidth(); }
+    std::int32_t getValue() const { return val; }
+    unsigned     getBitWidth() const { return getIntegerType()->getBitWidth(); }
 
     IntegerType* getIntegerType() const {
         return static_cast<IntegerType*>(Value::getType());

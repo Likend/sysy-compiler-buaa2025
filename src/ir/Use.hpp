@@ -3,6 +3,7 @@
 namespace ir {
 class User;
 class Value;
+
 class Use {
    private:
     Use(User* parent, Value* val = nullptr) : val(val), parent(parent) {}

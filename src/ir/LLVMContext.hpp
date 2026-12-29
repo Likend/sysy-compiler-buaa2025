@@ -1,10 +1,12 @@
 #pragma once
+
 #include <memory>
 
 namespace ir {
 class Module;
 class Type;
 class LLVMContextImpl;
+
 class LLVMContext {
    public:
     std::unique_ptr<LLVMContextImpl> pImpl;
